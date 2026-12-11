@@ -1,0 +1,25 @@
+{
+  "name": "HumanWrite AI — Academic Writing Platform",
+  "short_name": "HumanWrite AI",
+  "description": "AI-powered academic writing assistant for humanizing, paraphrasing, grammar checking, academic improvement, AI analysis, and summarization.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0B1437",
+  "theme_color": "#0B1437",
+  "icons": [
+    {
+      "src": "./app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./public/assets/aistudio/file_00000000881c81f4b396c7451f1e7511_dd62bdad.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
