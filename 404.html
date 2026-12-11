@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1437" />
+  <meta name="description" content="HumanWrite AI Portal — Page redirect to Browser Writing Studio." />
+  <title>HumanWrite AI — Redirecting to Portal</title>
+  <link rel="icon" type="image/png" href="./app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(155deg, #060b1f 0%, #1e1b4b 52%, #172554 100%);
+      color: #ffffff;
+      text-align: center;
+    }
+    .card {
+      max-width: 480px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 24px;
+      padding: 32px 24px;
+      backdrop-filter: blur(12px);
+    }
+    img {
+      width: 72px;
+      height: 72px;
+      border-radius: 16px;
+      background: #ffffff;
+      padding: 4px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 1.45rem; margin: 0 0 8px; }
+    p { color: #cbd5e1; font-size: 0.95rem; margin: 0 0 22px; line-height: 1.55; }
+    .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      text-decoration: none;
+      color: #ffffff;
+    }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #7c3aed); }
+    .btn-ghost { background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.24); }
+    .credit { margin-top: 22px; font-size: 0.8rem; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img src="./public/assets/aistudio/file_00000000881c81f4b396c7451f1e7511_dd62bdad.png" alt="HumanWrite AI Logo" />
+    <h1>HumanWrite AI Browser Access</h1>
+    <p>Open the interactive HumanWrite AI Browser Writing Studio directly, or return to the portal home to download the Android APK.</p>
+    <div class="actions">
+      <a href="./studio.html" class="btn btn-primary">Open Browser Studio</a>
+      <a href="./index.html" class="btn btn-ghost">Portal Home</a>
+    </div>
+    <div class="credit">Designed by Petrus Petros Cephas</div>
+  </main>
+</body>
+</html>

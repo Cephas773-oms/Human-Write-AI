@@ -1,8 +1,9 @@
-const CACHE_NAME = 'humanwrite-portal-v3';
+const CACHE_NAME = 'humanwrite-portal-v4';
 const APP_SHELL_URLS = [
   './',
   './index.html',
   './studio.html',
+  './404.html',
   './manifest.webmanifest',
   './app/src/main/res/mipmap-xxxhdpi/ic_launcher.png',
   './public/assets/aistudio/file_00000000881c81f4b396c7451f1e7511_dd62bdad.png'

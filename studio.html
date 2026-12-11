@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0B1437" />
-  <meta name="description" content="HumanWrite AI Browser Web Studio — Humanize drafts, inspect AI-pattern signals, paraphrase, check grammar, and export polished academic writing directly in your browser." />
-  <title>HumanWrite AI — Browser Writing Studio</title>
+  <meta name="description" content="HumanWrite AI Browser System — Full access to AI Humanizer, AI Content Analyzer, Paraphraser, Grammar Checker, Academic Improver, Summarizer, Document History, and Cloud Account." />
+  <title>HumanWrite AI — Full Browser Writing System</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
   <link rel="apple-touch-icon" href="./app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
@@ -52,14 +52,13 @@
       padding: 0 18px;
     }
 
-    /* Header */
     .studio-header {
       background:
-        radial-gradient(circle at 88% 15%, rgba(124, 58, 237, 0.36), transparent 40%),
-        radial-gradient(circle at 12% 85%, rgba(37, 99, 235, 0.32), transparent 45%),
+        radial-gradient(circle at 88% 15%, rgba(124, 58, 237, 0.38), transparent 40%),
+        radial-gradient(circle at 12% 85%, rgba(37, 99, 235, 0.34), transparent 45%),
         linear-gradient(155deg, var(--navy-950) 0%, var(--indigo-900) 52%, var(--navy-800) 100%);
       color: var(--white);
-      padding: 16px 0 26px;
+      padding: 16px 0 22px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     }
 
@@ -69,7 +68,7 @@
       justify-content: space-between;
       gap: 14px;
       flex-wrap: wrap;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     .brand {
@@ -81,8 +80,8 @@
     }
 
     .brand-logo {
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       border-radius: 12px;
       background: var(--white);
       padding: 2px;
@@ -114,7 +113,7 @@
       padding: 10px 16px;
       border-radius: 12px;
       font-weight: 700;
-      font-size: 0.88rem;
+      font-size: 0.87rem;
       text-decoration: none;
       cursor: pointer;
       border: none;
@@ -138,7 +137,7 @@
       color: var(--white);
       border: 1px solid rgba(255, 255, 255, 0.22);
     }
-    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.19); }
 
     .btn-outline {
       background: var(--white);
@@ -153,24 +152,30 @@
       border: 1px solid #bfdbfe;
     }
 
+    .btn-danger {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+
     .hero-strip {
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 18px;
+      gap: 16px;
       flex-wrap: wrap;
     }
 
     .hero-strip h1 {
-      font-size: clamp(1.45rem, 2.8vw, 2rem);
+      font-size: clamp(1.35rem, 2.6vw, 1.9rem);
       font-weight: 800;
       letter-spacing: -0.02em;
       margin-bottom: 4px;
     }
     .hero-strip p {
       color: #cbd5e1;
-      font-size: 0.94rem;
-      max-width: 62ch;
+      font-size: 0.92rem;
+      max-width: 64ch;
     }
 
     .engine-pill-row {
@@ -186,32 +191,64 @@
       gap: 6px;
       padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       font-weight: 700;
       background: rgba(16, 185, 129, 0.18);
       color: #6ee7b7;
       border: 1px solid rgba(110, 231, 183, 0.35);
     }
-
     .status-pill.warn {
       background: rgba(245, 158, 11, 0.18);
       color: #fde68a;
       border-color: rgba(253, 230, 138, 0.35);
     }
 
-    /* Main Workspace */
+    /* Primary App Navigation Bar */
+    .app-nav-wrap {
+      background: var(--white);
+      border-bottom: 1px solid var(--slate-200);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .app-nav {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 0;
+    }
+    .nav-btn {
+      white-space: nowrap;
+      padding: 9px 16px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--slate-700);
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .nav-btn:hover { background: #f8fafc; }
+    .nav-btn.active {
+      background: var(--blue-50);
+      color: var(--blue-600);
+      border-color: #bfdbfe;
+    }
+
     main {
       flex: 1;
-      padding: 24px 0 48px;
+      padding: 22px 0 48px;
     }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
 
     .tool-tabs {
       display: flex;
       gap: 8px;
       overflow-x: auto;
       padding-bottom: 8px;
-      margin-bottom: 16px;
-      scrollbar-width: thin;
+      margin-bottom: 14px;
     }
 
     .tool-tab {
@@ -226,7 +263,6 @@
       cursor: pointer;
       transition: all 0.14s ease;
     }
-
     .tool-tab.active {
       background: linear-gradient(135deg, var(--blue-600), var(--purple-600));
       color: var(--white);
@@ -255,7 +291,6 @@
       gap: 16px;
     }
 
-    /* Key connection bar */
     .key-bar {
       background: linear-gradient(135deg, #f8fafc, #eff6ff);
       border: 1px solid #cbd5e1;
@@ -300,12 +335,7 @@
       flex-wrap: wrap;
     }
 
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip {
       padding: 7px 13px;
       border-radius: 999px;
@@ -332,7 +362,7 @@
 
     .editor-textarea {
       width: 100%;
-      min-height: 210px;
+      min-height: 205px;
       resize: vertical;
       border: 1px solid #cbd5e1;
       border-radius: 16px;
@@ -382,7 +412,6 @@
     .notice.success { background: var(--emerald-50); color: var(--emerald-600); border: 1px solid #a7f3d0; }
     .notice.error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 
-    /* Telemetry & Results */
     .metrics-strip {
       display: flex;
       flex-wrap: wrap;
@@ -413,9 +442,7 @@
       grid-template-columns: 1fr 1fr;
       gap: 14px;
     }
-    @media (max-width: 760px) {
-      .compare-grid { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 760px) { .compare-grid { grid-template-columns: 1fr; } }
 
     .pane {
       border-radius: 16px;
@@ -426,10 +453,7 @@
       flex-direction: column;
       gap: 8px;
     }
-    .pane.improved {
-      background: #f5f8ff;
-      border-color: #bfdbfe;
-    }
+    .pane.improved { background: #f5f8ff; border-color: #bfdbfe; }
     .pane-head {
       display: flex;
       justify-content: space-between;
@@ -454,18 +478,41 @@
       font-weight: 600;
     }
 
-    .signal-list {
+    .signal-list, .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .signal-item, .history-card {
+      padding: 14px 16px;
+      border-radius: 15px;
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    .signal-item {
-      padding: 11px 14px;
-      border-radius: 13px;
-      background: #f8fafc;
-      border: 1px solid var(--slate-200);
-      font-size: 0.88rem;
+    .cards-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 760px) { .cards-2col { grid-template-columns: 1fr; } }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue-600), var(--purple-600));
+      width: 0%;
+      transition: width 0.25s ease;
     }
 
     footer {
@@ -490,13 +537,14 @@
           />
           <div>
             <span class="brand-title">HumanWrite AI</span>
-            <span class="brand-sub">Browser Writing Studio</span>
+            <span class="brand-sub">Browser System Portal</span>
           </div>
         </a>
 
         <div class="header-actions">
           <a href="./index.html" class="btn btn-ghost">Portal Home</a>
-          <button id="copyStudioLinkBtn" type="button" class="btn btn-ghost">Copy Browser Link</button>
+          <button id="copyStudioLinkBtn" type="button" class="btn btn-ghost">Copy Link</button>
+          <button id="headerAuthBtn" type="button" class="btn btn-ghost">Sign in with Google</button>
           <a
             href="./downloads/HumanWrite-AI.apk"
             download="HumanWrite-AI.apk"
@@ -510,150 +558,267 @@
 
       <div class="hero-strip">
         <div>
-          <h1>Academic Writing Studio — Live in Browser</h1>
+          <h1>HumanWrite AI — Full Browser Writing System</h1>
           <p>
-            Inspect AI-pattern signals immediately in your browser with zero download, or connect
-            your own session Gemini key for full Deep Natural humanizing, paraphrasing, grammar
-            editing, and scholarly refinement.
+            Run instant AI-pattern inspection, Deep Natural humanizing, QuillBot-style paraphrasing,
+            grammar checks, academic improvement, document history, and cloud sync directly in your browser.
           </p>
         </div>
         <div class="engine-pill-row">
           <span class="status-pill">Stylometric AI Check: Ready</span>
           <span id="geminiStatusPill" class="status-pill warn">Rewrite AI: Connect Key or Use APK</span>
+          <span id="cloudStatusPill" class="status-pill warn">Cloud Sync: Guest Mode</span>
         </div>
       </div>
     </div>
   </header>
 
+  <nav class="app-nav-wrap" aria-label="Browser Workspace Sections">
+    <div class="container">
+      <div class="app-nav">
+        <button class="nav-btn active" data-view="studioView" type="button">Writing Studio</button>
+        <button class="nav-btn" data-view="historyView" type="button">Document History</button>
+        <button class="nav-btn" data-view="accountView" type="button">Account &amp; Plans</button>
+        <button class="nav-btn" id="adminNavBtn" data-view="adminView" type="button" style="display: none;">Admin Console</button>
+      </div>
+    </div>
+  </nav>
+
   <main class="container">
     <div id="studioToast" class="notice info" style="margin-bottom: 14px;" role="status"></div>
 
-    <div class="tool-tabs" role="tablist" aria-label="Writing Tools">
-      <button class="tool-tab active" data-tool="HUMANIZER" type="button">AI Humanizer</button>
-      <button class="tool-tab" data-tool="ANALYZER" type="button">AI Content Analyzer</button>
-      <button class="tool-tab" data-tool="PARAPHRASER" type="button">Paraphrasing Tool</button>
-      <button class="tool-tab" data-tool="GRAMMAR" type="button">Grammar Checker</button>
-      <button class="tool-tab" data-tool="ACADEMIC" type="button">Academic Improver</button>
-      <button class="tool-tab" data-tool="SUMMARIZER" type="button">Summarizer</button>
-    </div>
+    <!-- VIEW 1: WRITING STUDIO -->
+    <section id="studioView" class="view-section active">
+      <div class="tool-tabs" role="tablist" aria-label="Writing Tools">
+        <button class="tool-tab active" data-tool="HUMANIZER" type="button">AI Humanizer</button>
+        <button class="tool-tab" data-tool="ANALYZER" type="button">AI Content Analyzer</button>
+        <button class="tool-tab" data-tool="PARAPHRASER" type="button">Paraphrasing Tool</button>
+        <button class="tool-tab" data-tool="GRAMMAR" type="button">Grammar Checker</button>
+        <button class="tool-tab" data-tool="ACADEMIC" type="button">Academic Improver</button>
+        <button class="tool-tab" data-tool="SUMMARIZER" type="button">Summarizer</button>
+      </div>
 
-    <section class="panel">
-      <div class="panel-accent"></div>
-      <div class="panel-body">
-        <div class="key-bar">
-          <div>
-            <strong style="font-size: 0.92rem; color: var(--navy-900);">Browser AI Connection (Optional for Rewriting)</strong>
-            <div style="font-size: 0.8rem; color: var(--slate-500);">
-              Stored in this browser tab's <code>sessionStorage</code> only — never saved to any server. Android APK includes built-in AI without entering a key.
+      <section class="panel">
+        <div class="panel-accent"></div>
+        <div class="panel-body">
+          <div class="key-bar">
+            <div>
+              <strong style="font-size: 0.92rem; color: var(--navy-900);">Browser AI Engine Connection (Optional for Rewriting)</strong>
+              <div style="font-size: 0.8rem; color: var(--slate-500);">
+                Stored in this browser tab's <code>sessionStorage</code> only. Android APK includes built-in AI automatically.
+              </div>
+            </div>
+            <div class="key-form">
+              <input
+                id="geminiKeyInput"
+                type="password"
+                class="input-field"
+                placeholder="Paste Gemini API key (AIza...)"
+                autocomplete="off"
+                style="min-width: 230px;"
+              />
+              <button id="saveKeyBtn" type="button" class="btn btn-soft">Connect Session</button>
+              <button id="clearKeyBtn" type="button" class="btn btn-outline" style="display: none;">Disconnect</button>
             </div>
           </div>
-          <div class="key-form">
+
+          <div class="style-row">
+            <div>
+              <div style="font-size: 0.78rem; font-weight: 800; color: var(--slate-500); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">
+                Mode / Tone
+              </div>
+              <div id="styleChips" class="chips"></div>
+            </div>
+
+            <div class="header-actions">
+              <label class="btn btn-outline" style="margin: 0;">
+                Import .TXT
+                <input id="txtFileInput" type="file" accept=".txt,text/plain" style="display: none;" />
+              </label>
+              <button id="clearDraftBtn" type="button" class="btn btn-outline">Clear</button>
+            </div>
+          </div>
+
+          <div>
             <input
-              id="geminiKeyInput"
-              type="password"
+              id="docTitleInput"
+              type="text"
               class="input-field"
-              placeholder="Paste Gemini API key (AIza...)"
-              autocomplete="off"
-              style="min-width: 230px;"
+              placeholder="Document title (optional)"
+              style="width: 100%; margin-bottom: 10px;"
             />
-            <button id="saveKeyBtn" type="button" class="btn btn-soft">Connect Session</button>
-            <button id="clearKeyBtn" type="button" class="btn btn-outline" style="display: none;">Disconnect</button>
-          </div>
-        </div>
-
-        <div class="style-row">
-          <div>
-            <div style="font-size: 0.78rem; font-weight: 800; color: var(--slate-500); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">
-              Mode / Tone
-            </div>
-            <div id="styleChips" class="chips"></div>
+            <textarea
+              id="sourceTextarea"
+              class="editor-textarea"
+              placeholder="Paste your academic paragraph, essay, or AI-assisted draft here..."
+            ></textarea>
           </div>
 
-          <div class="header-actions">
-            <label class="btn btn-outline" style="margin: 0;">
-              Import .TXT
-              <input id="txtFileInput" type="file" accept=".txt,text/plain" style="display: none;" />
+          <div class="stats-bar">
+            <span id="wordStatsLabel">0 words • 0 characters • 0 sentences</span>
+            <label id="deepPolishLabel" class="toggle-label">
+              <input id="autoDeepPolishCheckbox" type="checkbox" checked />
+              Auto 2-Pass Deep Polish (targets 0% residual AI signals)
             </label>
-            <button id="clearDraftBtn" type="button" class="btn btn-outline">Clear</button>
+          </div>
+
+          <div class="toolbar-row">
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button id="runToolBtn" type="button" class="btn btn-primary">Run AI Humanizer</button>
+              <button id="quickCheckBtn" type="button" class="btn btn-outline">Run Instant AI Pattern Check</button>
+            </div>
+            <span id="toolDescHint" style="font-size: 0.83rem; color: var(--slate-500);"></span>
+          </div>
+
+          <div id="workspaceFeedback" class="notice" role="status"></div>
+        </div>
+      </section>
+
+      <section id="resultSection" class="panel" style="display: none;">
+        <div class="panel-accent"></div>
+        <div class="panel-body">
+          <div class="toolbar-row">
+            <h2 id="resultHeading" style="font-size: 1.15rem; font-weight: 800; color: var(--navy-900);">Results</h2>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button id="refineDeeperBtn" type="button" class="btn btn-soft" style="display: none;">Refine Deeper</button>
+              <button id="copyOutputBtn" type="button" class="btn btn-outline">Copy Output</button>
+              <button id="downloadTxtBtn" type="button" class="btn btn-outline">Download .TXT</button>
+            </div>
+          </div>
+
+          <div id="telemetryStrip" class="metrics-strip"></div>
+
+          <div id="compareContainer" class="compare-grid" style="display: none;">
+            <div class="pane">
+              <div class="pane-head">
+                <span>Original Draft</span>
+                <span id="beforeWordCount">0 words</span>
+              </div>
+              <div id="beforePaneBody" class="pane-body"></div>
+            </div>
+            <div class="pane improved">
+              <div class="pane-head">
+                <span>Improved Version</span>
+                <span id="afterWordCount">0 words</span>
+              </div>
+              <div id="afterPaneBody" class="pane-body"></div>
+            </div>
+          </div>
+
+          <div id="analyzerContainer" style="display: none; flex-direction: column; gap: 12px;">
+            <div class="pane">
+              <div class="pane-head">
+                <span>Highlighted AI-Pattern Signals</span>
+                <span id="burstinessLabel"></span>
+              </div>
+              <div id="highlightedBody" class="pane-body"></div>
+            </div>
+            <div id="analyzerUncertainty" style="font-size: 0.83rem; color: var(--slate-700);"></div>
+            <div id="signalsContainer" class="signal-list"></div>
           </div>
         </div>
+      </section>
+    </section>
 
-        <div>
-          <input
-            id="docTitleInput"
-            type="text"
-            class="input-field"
-            placeholder="Document title (optional)"
-            style="width: 100%; margin-bottom: 10px;"
-          />
-          <textarea
-            id="sourceTextarea"
-            class="editor-textarea"
-            placeholder="Paste your academic paragraph, essay, or AI-assisted draft here..."
-          ></textarea>
-        </div>
-
-        <div class="stats-bar">
-          <span id="wordStatsLabel">0 words • 0 characters • 0 sentences</span>
-          <label id="deepPolishLabel" class="toggle-label">
-            <input id="autoDeepPolishCheckbox" type="checkbox" checked />
-            Auto 2-Pass Deep Polish (targets 0% residual AI signals)
-          </label>
-        </div>
-
-        <div class="toolbar-row">
-          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button id="runToolBtn" type="button" class="btn btn-primary">Run AI Humanizer</button>
-            <button id="quickCheckBtn" type="button" class="btn btn-outline">Run Instant AI Pattern Check</button>
+    <!-- VIEW 2: DOCUMENT HISTORY -->
+    <section id="historyView" class="view-section">
+      <div class="panel">
+        <div class="panel-accent"></div>
+        <div class="panel-body">
+          <div class="toolbar-row">
+            <div>
+              <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--navy-900);">Saved Documents &amp; History</h2>
+              <p id="historySubtitle" style="font-size: 0.86rem; color: var(--slate-500);">
+                Stored in this browser locally, and synced automatically with Firestore when signed in with Google.
+              </p>
+            </div>
+            <div class="header-actions">
+              <input id="historySearchInput" type="search" class="input-field" placeholder="Search saved drafts..." />
+              <button id="refreshHistoryBtn" type="button" class="btn btn-outline">Refresh</button>
+            </div>
           </div>
-          <span id="toolDescHint" style="font-size: 0.83rem; color: var(--slate-500);"></span>
+          <div id="historyList" class="history-list"></div>
         </div>
-
-        <div id="workspaceFeedback" class="notice" role="status"></div>
       </div>
     </section>
 
-    <section id="resultSection" class="panel" style="display: none;">
-      <div class="panel-accent"></div>
-      <div class="panel-body">
-        <div class="toolbar-row">
-          <h2 id="resultHeading" style="font-size: 1.15rem; font-weight: 800; color: var(--navy-900);">Results</h2>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button id="refineDeeperBtn" type="button" class="btn btn-soft" style="display: none;">Refine Deeper</button>
-            <button id="copyOutputBtn" type="button" class="btn btn-outline">Copy Output</button>
-            <button id="downloadTxtBtn" type="button" class="btn btn-outline">Download .TXT</button>
+    <!-- VIEW 3: ACCOUNT & PLANS -->
+    <section id="accountView" class="view-section">
+      <div class="cards-2col">
+        <div class="panel">
+          <div class="panel-accent"></div>
+          <div class="panel-body">
+            <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--navy-900);">Account &amp; Cloud Sync</h2>
+            <p id="accountSummaryText" style="font-size: 0.9rem; color: var(--slate-700);">
+              Currently running in Guest Browser mode. Sign in with your Google account to sync your documents and credits with the HumanWrite AI Android app.
+            </p>
+            <div id="accountDomainNotice" class="notice info"></div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700;">
+                <span>Daily Word Credits</span>
+                <span id="creditsLabel">Free Browser Session</span>
+              </div>
+              <div class="progress-track"><div id="creditsProgressFill" class="progress-fill"></div></div>
+            </div>
+            <div class="header-actions">
+              <button id="accountSignInBtn" type="button" class="btn btn-primary">Sign in with Google</button>
+              <button id="accountSignOutBtn" type="button" class="btn btn-outline" style="display: none;">Sign Out</button>
+            </div>
           </div>
         </div>
 
-        <div id="telemetryStrip" class="metrics-strip"></div>
-
-        <div id="compareContainer" class="compare-grid" style="display: none;">
-          <div class="pane">
-            <div class="pane-head">
-              <span>Original Draft</span>
-              <span id="beforeWordCount">0 words</span>
+        <div class="panel">
+          <div class="panel-accent"></div>
+          <div class="panel-body">
+            <h2 style="font-size: 1.2rem; font-weight: 800; color: var(--navy-900);">Plans &amp; Mobile App</h2>
+            <div class="signal-item">
+              <strong>Free Plan</strong>
+              <span id="freePlanDesc" style="font-size: 0.86rem; color: var(--slate-700);">2,000 daily words • 25,000 monthly words • All 6 writing tools</span>
             </div>
-            <div id="beforePaneBody" class="pane-body"></div>
-          </div>
-          <div class="pane improved">
-            <div class="pane-head">
-              <span>Improved Version</span>
-              <span id="afterWordCount">0 words</span>
+            <div class="signal-item" style="border-color: #c4b5fd; background: #faf5ff;">
+              <strong style="color: var(--purple-600);">Premium Plan</strong>
+              <span id="premiumPlanDesc" style="font-size: 0.86rem; color: var(--slate-700);">50,000 daily words • 500,000 monthly words • Extended document archive</span>
             </div>
-            <div id="afterPaneBody" class="pane-body"></div>
+            <a
+              href="./downloads/HumanWrite-AI.apk"
+              download="HumanWrite-AI.apk"
+              type="application/vnd.android.package-archive"
+              class="btn btn-primary"
+            >
+              Download Android APK (Built-In AI)
+            </a>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div id="analyzerContainer" style="display: none; flex-direction: column; gap: 12px;">
-          <div class="pane">
-            <div class="pane-head">
-              <span>Highlighted AI-Pattern Signals</span>
-              <span id="burstinessLabel"></span>
-            </div>
-            <div id="highlightedBody" class="pane-body"></div>
+    <!-- VIEW 4: ADMIN CONSOLE -->
+    <section id="adminView" class="view-section">
+      <div class="panel">
+        <div class="panel-accent"></div>
+        <div class="panel-body">
+          <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--navy-900);">Admin Platform Settings</h2>
+          <p style="font-size: 0.88rem; color: var(--slate-500);">
+            Manage global Free &amp; Premium limits and platform maintenance notice in Firestore.
+          </p>
+          <div class="cards-2col">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; font-weight: 700;">
+              Free Daily Word Limit
+              <input id="adminFreeDailyInput" type="number" class="input-field" min="100" />
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; font-weight: 700;">
+              Premium Daily Word Limit
+              <input id="adminPremiumDailyInput" type="number" class="input-field" min="1000" />
+            </label>
           </div>
-          <div id="analyzerUncertainty" style="font-size: 0.83rem; color: var(--slate-700);"></div>
-          <div id="signalsContainer" class="signal-list"></div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; font-weight: 700;">
+            Platform Maintenance / Announcement Notice
+            <input id="adminNoticeInput" type="text" class="input-field" placeholder="Optional notice shown to all users" />
+          </label>
+          <div class="header-actions">
+            <button id="saveAdminSettingsBtn" type="button" class="btn btn-primary">Save System Settings</button>
+          </div>
+          <div id="adminFeedback" class="notice" role="status"></div>
         </div>
       </div>
     </section>
@@ -664,7 +829,52 @@
     <div class="credit">Designed by Petrus Petros Cephas</div>
   </footer>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
+      addDoc,
+      deleteDoc,
+      query,
+      where,
+      orderBy,
+      limit,
+      serverTimestamp
+    } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
+
+    const FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyDtLaNLgA9GenFg0tRyTfmJi_HFr_MPJCg',
+      authDomain: 'gen-lang-client-0387669816.firebaseapp.com',
+      projectId: 'gen-lang-client-0387669816',
+      storageBucket: 'gen-lang-client-0387669816.firebasestorage.app',
+      messagingSenderId: '63690649087',
+      appId: '1:63690649087:android:628d8b41194a8f74438bca'
+    };
+    const FIRESTORE_DB_ID = 'ai-studio-android-humanwri-649afc35-614f-4d56-824d-a10494ffce8f';
+    const ADMIN_EMAIL = 'cephasamuyao@gmail.com';
+    const LOCAL_HISTORY_KEY = 'hw_browser_draft_history_v1';
+    const SESSION_KEY_NAME = 'hw_session_gemini_key';
+
+    let fbAuth = null;
+    let fbDb = null;
+    try {
+      const app = initializeApp(FIREBASE_CONFIG);
+      fbAuth = getAuth(app);
+      fbDb = getFirestore(app, FIRESTORE_DB_ID);
+    } catch (_) {}
+
     const TOOLS = {
       HUMANIZER: {
         label: 'AI Humanizer',
@@ -719,12 +929,17 @@
       outputText: '',
       isRunning: false,
       lastBeforeMetrics: null,
-      lastAfterMetrics: null
+      lastAfterMetrics: null,
+      user: null,
+      isAdmin: false,
+      systemSettings: null,
+      docs: []
     };
 
-    const sessionKeyName = 'hw_session_gemini_key';
-
-    // DOM elements
+    // DOM refs
+    const navBtns = document.querySelectorAll('.nav-btn');
+    const viewSections = document.querySelectorAll('.view-section');
+    const adminNavBtn = document.getElementById('adminNavBtn');
     const tabs = document.querySelectorAll('.tool-tab');
     const styleChipsEl = document.getElementById('styleChips');
     const docTitleEl = document.getElementById('docTitleInput');
@@ -741,6 +956,8 @@
     const saveKeyBtn = document.getElementById('saveKeyBtn');
     const clearKeyBtn = document.getElementById('clearKeyBtn');
     const geminiStatusPill = document.getElementById('geminiStatusPill');
+    const cloudStatusPill = document.getElementById('cloudStatusPill');
+    const headerAuthBtn = document.getElementById('headerAuthBtn');
     const resultSection = document.getElementById('resultSection');
     const resultHeading = document.getElementById('resultHeading');
     const telemetryStrip = document.getElementById('telemetryStrip');
@@ -755,6 +972,14 @@
     const analyzerUncertainty = document.getElementById('analyzerUncertainty');
     const signalsContainer = document.getElementById('signalsContainer');
     const refineDeeperBtn = document.getElementById('refineDeeperBtn');
+    const historyListEl = document.getElementById('historyList');
+    const historySearchEl = document.getElementById('historySearchInput');
+    const accountSummaryEl = document.getElementById('accountSummaryText');
+    const accountDomainNoticeEl = document.getElementById('accountDomainNotice');
+    const accountSignInBtn = document.getElementById('accountSignInBtn');
+    const accountSignOutBtn = document.getElementById('accountSignOutBtn');
+    const creditsLabelEl = document.getElementById('creditsLabel');
+    const creditsProgressFillEl = document.getElementById('creditsProgressFill');
 
     function showToast(msg, type = 'info') {
       toastEl.textContent = msg;
@@ -772,8 +997,20 @@
       feedbackEl.className = `notice visible ${type}`;
     }
 
+    function switchView(viewId) {
+      navBtns.forEach((b) => b.classList.toggle('active', b.dataset.view === viewId));
+      viewSections.forEach((s) => s.classList.toggle('active', s.id === viewId));
+    }
+
+    navBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchView(btn.dataset.view);
+        if (btn.dataset.view === 'historyView') loadHistory();
+      });
+    });
+
     function getSessionKey() {
-      return (sessionStorage.getItem(sessionKeyName) || '').trim();
+      return (sessionStorage.getItem(SESSION_KEY_NAME) || '').trim();
     }
 
     function refreshKeyUi() {
@@ -801,14 +1038,14 @@
         showFeedback('Please enter a valid Gemini API key, or use the Instant AI Pattern Check / Android APK.', 'error');
         return;
       }
-      sessionStorage.setItem(sessionKeyName, val);
+      sessionStorage.setItem(SESSION_KEY_NAME, val);
       showFeedback('');
       refreshKeyUi();
       showToast('Session Gemini key connected for this browser tab.', 'success');
     });
 
     clearKeyBtn.addEventListener('click', () => {
-      sessionStorage.removeItem(sessionKeyName);
+      sessionStorage.removeItem(SESSION_KEY_NAME);
       refreshKeyUi();
       showToast('Session key removed from this browser tab.', 'info');
     });
@@ -826,9 +1063,7 @@
 
     function updateWordStats() {
       const val = sourceEl.value;
-      const words = countWords(val);
-      const sentences = splitSentences(val).length;
-      wordStatsEl.textContent = `${words} words • ${val.length} characters • ${sentences} sentences`;
+      wordStatsEl.textContent = `${countWords(val)} words • ${val.length} characters • ${splitSentences(val).length} sentences`;
     }
 
     function renderStyleChips() {
@@ -889,13 +1124,12 @@
       const url = window.location.href.split('#')[0];
       try {
         await navigator.clipboard.writeText(url);
-        showToast('Studio browser link copied!', 'success');
+        showToast('Browser System link copied!', 'success');
       } catch (_) {
         showToast(`Copy link: ${url}`, 'info');
       }
     });
 
-    // Deterministic Stylometric & AI-Pattern Analyzer (Works 100% offline/no-key)
     function analyzeStylometry(text) {
       const sentences = splitSentences(text);
       const lengths = sentences.map((s) => countWords(s)).filter((n) => n > 0);
@@ -905,7 +1139,6 @@
         : 0;
       const stdDev = Math.sqrt(variance);
 
-      const lower = text.toLowerCase();
       const matchedCliches = [];
       const highlights = [];
 
@@ -927,7 +1160,6 @@
         if (count > 0) matchedCliches.push(`${phrase} (${count}x)`);
       });
 
-      // Check uniform sentence cadence & repetitive openers
       const openers = {};
       let repeatedOpeners = 0;
       sentences.forEach((s) => {
@@ -972,15 +1204,7 @@
           ? 'Moderate structural regularity; varying a few openings or transitions will make prose feel more natural.'
           : 'Strong natural cadence with varied sentence lengths and minimal AI-marker phrasing.';
 
-      return {
-        score,
-        stdDev,
-        avgSentenceLength: avg,
-        sentenceCount: lengths.length,
-        signals,
-        highlights,
-        summary
-      };
+      return { score, stdDev, avgSentenceLength: avg, sentenceCount: lengths.length, signals, highlights, summary };
     }
 
     function computeWordReshapePercent(orig, next) {
@@ -1006,31 +1230,73 @@
         container.textContent = text;
         return;
       }
-
       const ranges = [];
       highlights.forEach((h) => {
         if (!h.excerpt || h.excerpt.length < 3) return;
         const idx = text.toLowerCase().indexOf(h.excerpt.toLowerCase());
-        if (idx >= 0) {
-          ranges.push({ start: idx, end: idx + h.excerpt.length });
-        }
+        if (idx >= 0) ranges.push({ start: idx, end: idx + h.excerpt.length });
       });
-
       ranges.sort((a, b) => a.start - b.start);
       let cursor = 0;
       ranges.forEach((r) => {
         if (r.start < cursor) return;
-        if (r.start > cursor) {
-          container.appendChild(document.createTextNode(text.slice(cursor, r.start)));
-        }
+        if (r.start > cursor) container.appendChild(document.createTextNode(text.slice(cursor, r.start)));
         const mark = document.createElement('mark');
         mark.className = 'signal-hit';
         mark.textContent = text.slice(r.start, r.end);
         container.appendChild(mark);
         cursor = r.end;
       });
-      if (cursor < text.length) {
-        container.appendChild(document.createTextNode(text.slice(cursor)));
+      if (cursor < text.length) container.appendChild(document.createTextNode(text.slice(cursor)));
+    }
+
+    function saveLocalHistoryEntry(entry) {
+      try {
+        const list = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || '[]');
+        list.unshift(entry);
+        localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(list.slice(0, 40)));
+      } catch (_) {}
+    }
+
+    async function persistDocumentSession(title, toolType, styleOption, originalText, improvedText) {
+      const words = countWords(originalText);
+      const localEntry = {
+        id: 'local_' + Date.now(),
+        title: title || `${TOOLS[toolType].label} Session`,
+        toolType,
+        styleOption,
+        originalText,
+        improvedText,
+        wordCount: words,
+        createdAtLabel: new Date().toLocaleString()
+      };
+      saveLocalHistoryEntry(localEntry);
+
+      if (state.user && fbDb) {
+        try {
+          const docRef = await addDoc(collection(fbDb, 'documents'), {
+            userId: state.user.uid,
+            title: localEntry.title.slice(0, 200),
+            toolType,
+            originalText: originalText.slice(0, 100000),
+            improvedText: improvedText.slice(0, 120000),
+            wordCount: words,
+            characterCount: originalText.length,
+            sourceFormat: 'TEXT',
+            styleOption: styleOption.slice(0, 80),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          await addDoc(collection(fbDb, 'writing_history'), {
+            userId: state.user.uid,
+            documentId: docRef.id,
+            toolType,
+            actionSummary: `${TOOLS[toolType].label} (${styleOption}) — ${localEntry.title}`.slice(0, 300),
+            wordsProcessed: words,
+            styleUsed: styleOption.slice(0, 80),
+            createdAt: serverTimestamp()
+          });
+        } catch (_) {}
       }
     }
 
@@ -1070,6 +1336,7 @@
           signalsContainer.appendChild(item);
         });
       }
+      persistDocumentSession(docTitleEl.value.trim(), 'ANALYZER', state.activeStyle, text, metrics.summary);
       resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
@@ -1091,13 +1358,9 @@
       telemetryStrip.appendChild(renderBadge(`Before: ${before.score}% AI`, before.score >= 55 ? 'badge-amber' : 'badge-purple'));
       telemetryStrip.appendChild(renderBadge(`After: ${after.score}% AI`, after.score >= 55 ? 'badge-amber' : after.score >= 25 ? 'badge-purple' : 'badge-green'));
       const delta = before.score - after.score;
-      if (delta > 0) {
-        telemetryStrip.appendChild(renderBadge(`-${delta} pts reduced`, 'badge-green'));
-      }
+      if (delta > 0) telemetryStrip.appendChild(renderBadge(`-${delta} pts reduced`, 'badge-green'));
       telemetryStrip.appendChild(renderBadge(`${computeWordReshapePercent(originalText, improvedText)}% vocabulary reshaped`, 'badge-purple'));
-      if (latencySec) {
-        telemetryStrip.appendChild(renderBadge(`${latencySec}s`, 'badge-blue'));
-      }
+      if (latencySec) telemetryStrip.appendChild(renderBadge(`${latencySec}s`, 'badge-blue'));
 
       beforePaneBody.textContent = originalText;
       afterPaneBody.textContent = improvedText;
@@ -1108,9 +1371,7 @@
 
     async function callBrowserGemini(prompt, temperature = 0.85) {
       const key = getSessionKey();
-      if (!key) {
-        throw new Error('NO_KEY');
-      }
+      if (!key) throw new Error('NO_KEY');
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
         {
@@ -1170,7 +1431,7 @@
 
       if (!getSessionKey()) {
         showFeedback(
-          'To run rewriting in the browser, paste your own Gemini API key in "Browser AI Connection" above — or click "Run Instant AI Pattern Check" (no key needed) or download the Android APK.',
+          'To run generative rewriting in the browser, paste your own Gemini API key in "Browser AI Engine Connection" above — or click "Run Instant AI Pattern Check" (no key needed) or download the Android APK.',
           'info'
         );
         return;
@@ -1204,6 +1465,7 @@
         const elapsed = ((performance.now() - start) / 1000).toFixed(1);
         showFeedback('');
         renderComparisonResult(input, result, elapsed);
+        await persistDocumentSession(docTitleEl.value.trim(), state.activeTool, state.activeStyle, input, result);
       } catch (err) {
         showFeedback(`Request failed: ${err.message}`, 'error');
       } finally {
@@ -1246,9 +1508,268 @@
       URL.revokeObjectURL(url);
     });
 
+    // History Loader (Firestore + Local Browser Fallback)
+    async function loadHistory() {
+      const q = (historySearchEl.value || '').trim().toLowerCase();
+      let items = [];
+      try {
+        items = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || '[]');
+      } catch (_) {}
+
+      if (state.user && fbDb) {
+        try {
+          const docsSnap = await getDocs(
+            query(collection(fbDb, 'documents'), where('userId', '==', state.user.uid), orderBy('updatedAt', 'desc'), limit(25))
+          );
+          const cloudDocs = [];
+          docsSnap.forEach((d) => {
+            const data = d.data();
+            cloudDocs.push({
+              id: d.id,
+              isCloud: true,
+              title: data.title || 'Untitled Draft',
+              toolType: data.toolType || 'HUMANIZER',
+              styleOption: data.styleOption || 'Deep Natural',
+              originalText: data.originalText || '',
+              improvedText: data.improvedText || '',
+              wordCount: data.wordCount || 0,
+              createdAtLabel: data.updatedAt && data.updatedAt.toDate ? data.updatedAt.toDate().toLocaleString() : 'Cloud Synced'
+            });
+          });
+          if (cloudDocs.length) items = cloudDocs;
+        } catch (_) {}
+      }
+
+      const filtered = q
+        ? items.filter((it) =>
+            (it.title || '').toLowerCase().includes(q) ||
+            (it.originalText || '').toLowerCase().includes(q) ||
+            (it.toolType || '').toLowerCase().includes(q)
+          )
+        : items;
+
+      historyListEl.textContent = '';
+      if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = 'signal-item';
+        empty.textContent = 'No saved drafts yet. Run any writing tool in Writing Studio to store your session here.';
+        historyListEl.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'history-card';
+
+        const top = document.createElement('div');
+        top.className = 'toolbar-row';
+        const heading = document.createElement('strong');
+        heading.textContent = `${item.title} (${item.toolType} • ${item.styleOption})`;
+        const meta = document.createElement('span');
+        meta.style.fontSize = '0.78rem';
+        meta.style.color = 'var(--slate-500)';
+        meta.textContent = `${item.wordCount} words • ${item.createdAtLabel}`;
+        top.appendChild(heading);
+        top.appendChild(meta);
+
+        const preview = document.createElement('div');
+        preview.style.fontSize = '0.88rem';
+        preview.style.color = 'var(--slate-700)';
+        const snippet = item.improvedText || item.originalText || '';
+        preview.textContent = snippet.length > 220 ? snippet.slice(0, 220) + '...' : snippet;
+
+        const actions = document.createElement('div');
+        actions.className = 'header-actions';
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'btn btn-soft';
+        openBtn.textContent = 'Open in Studio';
+        openBtn.addEventListener('click', () => {
+          docTitleEl.value = item.title || '';
+          sourceEl.value = item.originalText || '';
+          if (TOOLS[item.toolType]) {
+            state.activeTool = item.toolType;
+            state.activeStyle = item.styleOption || TOOLS[item.toolType].styles[0];
+            tabs.forEach((t) => t.classList.toggle('active', t.dataset.tool === item.toolType));
+            renderStyleChips();
+          }
+          updateWordStats();
+          if (item.improvedText && item.toolType !== 'ANALYZER') {
+            renderComparisonResult(item.originalText, item.improvedText, null);
+          }
+          switchView('studioView');
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger';
+        delBtn.textContent = 'Delete';
+        delBtn.addEventListener('click', async () => {
+          if (item.isCloud && fbDb) {
+            try { await deleteDoc(doc(fbDb, 'documents', item.id)); } catch (_) {}
+          } else {
+            try {
+              const cur = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || '[]');
+              localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(cur.filter((x) => x.id !== item.id)));
+            } catch (_) {}
+          }
+          loadHistory();
+        });
+
+        actions.appendChild(openBtn);
+        actions.appendChild(delBtn);
+
+        card.appendChild(top);
+        card.appendChild(preview);
+        card.appendChild(actions);
+        historyListEl.appendChild(card);
+      });
+    }
+
+    historySearchEl.addEventListener('input', loadHistory);
+    document.getElementById('refreshHistoryBtn').addEventListener('click', loadHistory);
+
+    // Google Sign-In & Cloud Account Sync
+    async function triggerGoogleSignIn() {
+      if (!fbAuth) {
+        showToast('Firebase browser SDK unavailable in offline mode.', 'error');
+        return;
+      }
+      accountDomainNoticeEl.className = 'notice';
+      accountDomainNoticeEl.textContent = '';
+      try {
+        const provider = new GoogleAuthProvider();
+        await signInWithPopup(fbAuth, provider);
+        showToast('Signed in with Google!', 'success');
+      } catch (err) {
+        if (err && err.code === 'auth/unauthorized-domain') {
+          accountDomainNoticeEl.textContent =
+            `To enable Google Sign-In on ${window.location.hostname}, add "${window.location.hostname}" under Firebase Console -> Authentication -> Settings -> Authorized domains. Guest Studio & History continue working without sign-in.`;
+          accountDomainNoticeEl.className = 'notice visible info';
+          switchView('accountView');
+        } else {
+          showToast(err && err.message ? err.message : 'Google Sign-In failed.', 'error');
+        }
+      }
+    }
+
+    headerAuthBtn.addEventListener('click', () => {
+      if (state.user) {
+        switchView('accountView');
+      } else {
+        triggerGoogleSignIn();
+      }
+    });
+    accountSignInBtn.addEventListener('click', triggerGoogleSignIn);
+    accountSignOutBtn.addEventListener('click', async () => {
+      if (fbAuth) await signOut(fbAuth);
+      showToast('Signed out.', 'info');
+    });
+
+    async function syncSignedInAccount(user) {
+      state.user = user;
+      if (!user) {
+        cloudStatusPill.textContent = 'Cloud Sync: Guest Mode';
+        cloudStatusPill.className = 'status-pill warn';
+        headerAuthBtn.textContent = 'Sign in with Google';
+        accountSignInBtn.style.display = 'inline-flex';
+        accountSignOutBtn.style.display = 'none';
+        adminNavBtn.style.display = 'none';
+        state.isAdmin = false;
+        accountSummaryEl.textContent = 'Currently running in Guest Browser mode. Sign in with your Google account to sync documents and credits with the Android app.';
+        creditsLabelEl.textContent = 'Free Browser Session';
+        creditsProgressFillEl.style.width = '15%';
+        loadHistory();
+        return;
+      }
+
+      cloudStatusPill.textContent = `Cloud Sync: ${user.email || 'Signed In'}`;
+      cloudStatusPill.className = 'status-pill';
+      headerAuthBtn.textContent = user.displayName || 'Account';
+      accountSignInBtn.style.display = 'none';
+      accountSignOutBtn.style.display = 'inline-flex';
+      accountSummaryEl.textContent = `Signed in as ${user.displayName || 'Writer'} (${user.email || ''}). Documents and credits sync with your Android account.`;
+
+      if (!fbDb) return;
+      try {
+        const [profileSnap, subSnap, settingsSnap, adminSnap] = await Promise.all([
+          getDoc(doc(fbDb, 'user_profiles', user.uid)),
+          getDoc(doc(fbDb, 'subscriptions', user.uid)),
+          getDoc(doc(fbDb, 'system_settings', 'global')),
+          getDoc(doc(fbDb, 'admins', user.uid))
+        ]);
+
+        const isAdmin = (user.email || '').toLowerCase() === ADMIN_EMAIL || adminSnap.exists();
+        state.isAdmin = isAdmin;
+        adminNavBtn.style.display = isAdmin ? 'inline-block' : 'none';
+
+        if (settingsSnap.exists()) {
+          const s = settingsSnap.data();
+          state.systemSettings = s;
+          document.getElementById('freePlanDesc').textContent =
+            `${s.freeDailyWordLimit || 2000} daily words • ${s.freeMonthlyWordLimit || 25000} monthly words • ${(s.freeEnabledTools || []).length} tools`;
+          document.getElementById('premiumPlanDesc').textContent =
+            `${s.premiumDailyWordLimit || 50000} daily words • ${s.premiumMonthlyWordLimit || 500000} monthly words • ${(s.premiumEnabledTools || []).length} tools`;
+          document.getElementById('adminFreeDailyInput').value = s.freeDailyWordLimit || 2000;
+          document.getElementById('adminPremiumDailyInput').value = s.premiumDailyWordLimit || 50000;
+          document.getElementById('adminNoticeInput').value = s.maintenanceNotice || '';
+        }
+
+        const profile = profileSnap.exists() ? profileSnap.data() : null;
+        const sub = subSnap.exists() ? subSnap.data() : null;
+        const limitWords = (sub && sub.dailyWordLimit) || (state.systemSettings && state.systemSettings.freeDailyWordLimit) || 2000;
+        const todayKey = new Date().toISOString().slice(0, 10);
+        const usedWords = profile && profile.lastUsageDate === todayKey ? (profile.dailyWordsUsed || 0) : 0;
+        const remaining = Math.max(0, limitWords - usedWords);
+        creditsLabelEl.textContent = `${remaining.toLocaleString()} / ${limitWords.toLocaleString()} words left today (${sub ? sub.planTier : 'FREE'})`;
+        creditsProgressFillEl.style.width = `${Math.min(100, Math.round((usedWords / Math.max(1, limitWords)) * 100))}%`;
+      } catch (_) {}
+
+      loadHistory();
+    }
+
+    if (fbAuth) {
+      onAuthStateChanged(fbAuth, (user) => { syncSignedInAccount(user); });
+    }
+
+    document.getElementById('saveAdminSettingsBtn').addEventListener('click', async () => {
+      const adminFeedback = document.getElementById('adminFeedback');
+      if (!state.user || !state.isAdmin || !fbDb) return;
+      const cur = state.systemSettings || {};
+      const freeDaily = Math.max(100, Number(document.getElementById('adminFreeDailyInput').value || 2000));
+      const premDaily = Math.max(1000, Number(document.getElementById('adminPremiumDailyInput').value || 50000));
+      const notice = (document.getElementById('adminNoticeInput').value || '').trim().slice(0, 500);
+      try {
+        await setDoc(doc(fbDb, 'system_settings', 'global'), {
+          freeDailyWordLimit: freeDaily,
+          freeMonthlyWordLimit: cur.freeMonthlyWordLimit || 25000,
+          freeMaxDocuments: cur.freeMaxDocuments || 25,
+          freeEnabledTools: cur.freeEnabledTools || Object.keys(TOOLS),
+          premiumDailyWordLimit: premDaily,
+          premiumMonthlyWordLimit: cur.premiumMonthlyWordLimit || 500000,
+          premiumMaxDocuments: cur.premiumMaxDocuments || 500,
+          premiumEnabledTools: cur.premiumEnabledTools || Object.keys(TOOLS),
+          premiumDurationDays: cur.premiumDurationDays || 30,
+          maxDocumentChars: cur.maxDocumentChars || 50000,
+          paymentsEnabled: Boolean(cur.paymentsEnabled),
+          paymentGatewayLabel: cur.paymentGatewayLabel || 'Pending Configuration',
+          maintenanceNotice: notice,
+          updatedBy: state.user.uid,
+          updatedAt: serverTimestamp()
+        });
+        adminFeedback.textContent = 'System settings updated in Firestore.';
+        adminFeedback.className = 'notice visible success';
+      } catch (err) {
+        adminFeedback.textContent = `Save failed: ${err.message}`;
+        adminFeedback.className = 'notice visible error';
+      }
+    });
+
     refreshKeyUi();
     renderStyleChips();
     updateWordStats();
+    loadHistory();
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
