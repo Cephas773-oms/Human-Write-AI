@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CompareArrows
@@ -24,12 +28,15 @@ import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Spellcheck
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.data.model.HighlightedPassage
+import com.example.data.model.QuickPatternMetrics
 import com.example.data.model.WritingToolType
 import com.example.ui.theme.BrandBlue
 import com.example.ui.theme.BrandBlueLight
@@ -84,6 +93,20 @@ fun toolAccentColor(tool: WritingToolType): Color = when (tool) {
 fun formatTimestamp(timestamp: Timestamp?): String {
     val date = timestamp?.toDate() ?: return "Just now"
     return SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.US).format(date)
+}
+
+fun computeWordReshapePercent(originalText: String, improvedText: String): Int {
+    val origWords = originalText.lowercase()
+        .split(Regex("[^a-z0-9]+"))
+        .filter { it.length >= 3 }
+        .toSet()
+    val newWords = improvedText.lowercase()
+        .split(Regex("[^a-z0-9]+"))
+        .filter { it.length >= 3 }
+        .toSet()
+    if (origWords.isEmpty() || newWords.isEmpty()) return 0
+    val overlap = origWords.intersect(newWords).size.toFloat() / maxOf(origWords.size, newWords.size).toFloat()
+    return ((1f - overlap) * 100f).toInt().coerceIn(0, 100)
 }
 
 @Composable
@@ -178,14 +201,24 @@ fun SubscriptionBadge(planTier: String, status: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BeforeAfterComparisonCard(
     originalText: String,
     improvedText: String,
     onCopyImproved: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    beforePatternMetrics: QuickPatternMetrics? = null,
+    afterPatternMetrics: QuickPatternMetrics? = null,
+    isVerifyingScore: Boolean = false,
+    latencySeconds: Double? = null,
+    isProcessing: Boolean = false,
+    onRefineDeeper: (() -> Unit)? = null
 ) {
     var forceStacked by remember { mutableStateOf(false) }
+    val reshapePercent = remember(originalText, improvedText) {
+        computeWordReshapePercent(originalText, improvedText)
+    }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -238,6 +271,181 @@ fun BeforeAfterComparisonCard(
                 }
             }
 
+            // Before vs After AI-Pattern Meter & Performance Telemetry
+            if (isVerifyingScore || beforePatternMetrics != null || afterPatternMetrics != null || latencySeconds != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (beforePatternMetrics != null) {
+                                PatternStatBadge(
+                                    label = "Before: ${beforePatternMetrics.aiLikelihoodScore}% AI",
+                                    score = beforePatternMetrics.aiLikelihoodScore
+                                )
+                            }
+                            if (beforePatternMetrics != null && afterPatternMetrics != null) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .align(Alignment.CenterVertically)
+                                )
+                            }
+                            if (afterPatternMetrics != null) {
+                                PatternStatBadge(
+                                    label = "After: ${afterPatternMetrics.aiLikelihoodScore}% AI",
+                                    score = afterPatternMetrics.aiLikelihoodScore
+                                )
+                            } else if (isVerifyingScore) {
+                                Surface(
+                                    color = BrandBlueLight,
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(12.dp),
+                                            strokeWidth = 2.dp,
+                                            color = BrandBlue
+                                        )
+                                        Text(
+                                            text = "Checking AI-pattern score...",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = BrandBlue,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (beforePatternMetrics != null && afterPatternMetrics != null) {
+                                val delta = beforePatternMetrics.aiLikelihoodScore - afterPatternMetrics.aiLikelihoodScore
+                                if (delta > 0) {
+                                    Surface(
+                                        color = SuccessGreenBg,
+                                        shape = RoundedCornerShape(999.dp)
+                                    ) {
+                                        Text(
+                                            text = "-$delta pts reduced",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = SuccessGreen,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (reshapePercent > 0) {
+                                Surface(
+                                    color = BrandPurpleLight,
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = "$reshapePercent% vocabulary reshaped",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BrandPurple,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            if (latencySeconds != null) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                ) {
+                                    Text(
+                                        text = "${latencySeconds}s",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (afterPatternMetrics != null && afterPatternMetrics.summaryNote.isNotBlank()) {
+                            Text(
+                                text = afterPatternMetrics.summaryNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        if (afterPatternMetrics != null && afterPatternMetrics.remainingSignals.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                afterPatternMetrics.remainingSignals.forEach { sig ->
+                                    Surface(
+                                        color = WarningAmberBg,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = sig,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = WarningAmber,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (onRefineDeeper != null && !isProcessing && improvedText.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = onRefineDeeper,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandBlue),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("workspace_refine_deeper_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if ((afterPatternMetrics?.aiLikelihoodScore ?: 0) > 12) {
+                                        "Refine Deeper (Reduce Residual Signals)"
+                                    } else {
+                                        "Run Another Deep Natural Pass"
+                                    }
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Probabilistic stylistic signal (burstiness & phrasing) — does not guarantee results on every external detector.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val useSideBySide = !forceStacked && maxWidth >= 560.dp
                 if (useSideBySide) {
@@ -281,6 +489,24 @@ fun BeforeAfterComparisonCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PatternStatBadge(label: String, score: Int) {
+    val (bg, fg) = when {
+        score >= 55 -> WarningAmberBg to WarningAmber
+        score >= 20 -> BrandPurpleLight to BrandPurple
+        else -> SuccessGreenBg to SuccessGreen
+    }
+    Surface(color = bg, shape = RoundedCornerShape(999.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = fg,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
     }
 }
 

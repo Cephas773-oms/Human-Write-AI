@@ -102,6 +102,9 @@ fun WritingWorkspaceScreen(
     onImportUri: (Context, Uri) -> Unit,
     onExportUri: (Context, Uri, DocumentSourceFormat) -> Unit,
     onRunTool: () -> Unit,
+    onToggleAutoVerify: (Boolean) -> Unit,
+    onToggleAutoDeepPolish: (Boolean) -> Unit,
+    onRefineDeeper: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -222,6 +225,46 @@ fun WritingWorkspaceScreen(
                                 selected = state.selectedStyle == style,
                                 onClick = { onSelectStyle(style) },
                                 label = { Text(style) }
+                            )
+                        }
+                    }
+
+                    if (state.selectedTool == WritingToolType.HUMANIZER ||
+                        state.selectedTool == WritingToolType.PARAPHRASER
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = state.autoVerifyNaturalness,
+                                onClick = { onToggleAutoVerify(!state.autoVerifyNaturalness) },
+                                label = { Text("Live Before/After AI Check") },
+                                leadingIcon = if (state.autoVerifyNaturalness) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Filled.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                modifier = Modifier.testTag("workspace_toggle_live_check")
+                            )
+                            FilterChip(
+                                selected = state.autoDeepPolish,
+                                onClick = { onToggleAutoDeepPolish(!state.autoDeepPolish) },
+                                label = { Text("Auto 2-Pass Deep Polish") },
+                                leadingIcon = if (state.autoDeepPolish) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Filled.AutoAwesome,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                modifier = Modifier.testTag("workspace_toggle_deep_polish")
                             )
                         }
                     }
@@ -696,11 +739,19 @@ fun WritingWorkspaceScreen(
 
         // 5. Before-and-After Comparison Card (for all text output tools)
         if (state.outputText.isNotBlank()) {
+            val supportsDeepRefine = state.selectedTool == WritingToolType.HUMANIZER ||
+                state.selectedTool == WritingToolType.PARAPHRASER
             item {
                 BeforeAfterComparisonCard(
                     originalText = state.inputText,
                     improvedText = state.outputText,
-                    onCopyImproved = { copyTextToClipboard("${state.title} (Processed)", state.outputText) }
+                    onCopyImproved = { copyTextToClipboard("${state.title} (Processed)", state.outputText) },
+                    beforePatternMetrics = if (supportsDeepRefine) state.beforePatternMetrics else null,
+                    afterPatternMetrics = if (supportsDeepRefine) state.afterPatternMetrics else null,
+                    isVerifyingScore = supportsDeepRefine && state.isVerifyingScore,
+                    latencySeconds = state.lastLatencySeconds,
+                    isProcessing = state.isProcessing,
+                    onRefineDeeper = if (supportsDeepRefine) onRefineDeeper else null
                 )
             }
             if (state.selectedTool != WritingToolType.ANALYZER) {

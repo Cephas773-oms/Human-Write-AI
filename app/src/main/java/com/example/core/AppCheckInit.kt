@@ -2,6 +2,7 @@ package com.example.core
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import com.example.BuildConfig
 import com.google.firebase.FirebaseApp
@@ -47,16 +48,16 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 prefs.getBoolean(PROVISIONED_DEBUG_FLAG, false) &&
                     !prefs.getString(DEBUG_SECRET_KEY, null).isNullOrEmpty()
 
-            if (hasProvisionedDebugToken) {
+            if (hasProvisionedDebugToken || isEmulatorDevice()) {
                 FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                     DebugAppCheckProviderFactory.getInstance()
                 )
-                Log.d(TAG, "App Check using previously provisioned debug token.")
+                Log.d(TAG, "App Check using DebugAppCheckProviderFactory.")
                 return
             }
 
-            // Sideloaded APK on a physical device has no emulator debug token:
-            // clear any random SDK-generated secret and use reCAPTCHA App Check instead.
+            // Physical device running a standalone debug APK without an emulator token:
+            // clear any unprovisioned local UUID and use reCAPTCHA App Check instead.
             if (prefs.contains(DEBUG_SECRET_KEY)) {
                 prefs.edit().remove(DEBUG_SECRET_KEY).commit()
             }
@@ -74,6 +75,23 @@ fun configureAppCheck(context: Context, intent: Intent?) {
     } catch (e: Exception) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
+}
+
+private fun isEmulatorDevice(): Boolean {
+    return (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic")) ||
+        Build.FINGERPRINT.startsWith("generic") ||
+        Build.FINGERPRINT.startsWith("unknown") ||
+        Build.HARDWARE.contains("goldfish") ||
+        Build.HARDWARE.contains("ranchu") ||
+        Build.MODEL.contains("google_sdk") ||
+        Build.MODEL.contains("Emulator") ||
+        Build.MODEL.contains("Android SDK built for x86") ||
+        Build.MANUFACTURER.contains("Genymotion") ||
+        Build.PRODUCT.contains("sdk_gphone") ||
+        Build.PRODUCT.contains("google_sdk") ||
+        Build.PRODUCT.contains("sdk") ||
+        Build.PRODUCT.contains("emulator") ||
+        Build.PRODUCT.contains("simulator")
 }
 
 private fun installRecaptchaProvider(context: Context): Boolean {

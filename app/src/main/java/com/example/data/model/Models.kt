@@ -16,8 +16,8 @@ enum class WritingToolType(
     HUMANIZER(
         displayName = "AI Humanizer",
         shortLabel = "Humanize",
-        tagline = "Transform stiff drafts into natural, fluent prose while preserving facts & technical terms.",
-        styleOptions = listOf("Academic", "Formal", "Simple", "Conversational")
+        tagline = "Eliminate robotic phrasing and AI clichés with natural burstiness while keeping facts & citations intact.",
+        styleOptions = listOf("Deep Natural", "Academic Human", "Formal", "Simple", "Conversational")
     ),
     ANALYZER(
         displayName = "AI Content Analyzer",
@@ -28,8 +28,8 @@ enum class WritingToolType(
     PARAPHRASER(
         displayName = "Paraphrasing Tool",
         shortLabel = "Paraphrase",
-        tagline = "Restructure sentences and paragraphs clearly without altering technical meaning.",
-        styleOptions = listOf("Standard", "Fluent", "Academic", "Concise", "Creative")
+        tagline = "Restructure sentences and paragraphs smoothly like a human editor without altering technical meaning.",
+        styleOptions = listOf("Deep Rewrite", "Fluency", "Academic", "Standard", "Concise", "Expand")
     ),
     GRAMMAR(
         displayName = "Grammar Checker",
@@ -276,6 +276,12 @@ data class SummaryReport(
     val summaryText: String,
     val keyArguments: List<String>,
     val reductionSummary: String
+)
+
+data class QuickPatternMetrics(
+    val aiLikelihoodScore: Int,
+    val summaryNote: String,
+    val remainingSignals: List<String> = emptyList()
 )
 
 sealed interface UiState<out T> {

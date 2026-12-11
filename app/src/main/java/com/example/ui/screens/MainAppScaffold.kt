@@ -347,6 +347,9 @@ fun AuthenticatedAppShell(
                                 onImportUri = viewModel::importFile,
                                 onExportUri = viewModel::exportDocument,
                                 onRunTool = viewModel::runActiveTool,
+                                onToggleAutoVerify = viewModel::toggleAutoVerifyNaturalness,
+                                onToggleAutoDeepPolish = viewModel::toggleAutoDeepPolish,
+                                onRefineDeeper = viewModel::refineOutputDeeper,
                                 onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
                             )
                         }

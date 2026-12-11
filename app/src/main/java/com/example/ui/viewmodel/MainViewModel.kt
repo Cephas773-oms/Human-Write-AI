@@ -11,6 +11,7 @@ import com.example.data.model.AcademicImprovementReport
 import com.example.data.model.AiAnalysisReport
 import com.example.data.model.DocumentSourceFormat
 import com.example.data.model.GrammarReport
+import com.example.data.model.QuickPatternMetrics
 import com.example.data.model.Subscription
 import com.example.data.model.SummaryReport
 import com.example.data.model.SystemSettings
@@ -27,6 +28,8 @@ import com.example.data.repository.FirestoreRepository
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,8 +62,14 @@ data class WorkspaceUiState(
     val redoStack: List<String> = emptyList(),
     val isProcessing: Boolean = false,
     val isImporting: Boolean = false,
+    val isVerifyingScore: Boolean = false,
+    val autoVerifyNaturalness: Boolean = true,
+    val autoDeepPolish: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
+    val beforePatternMetrics: QuickPatternMetrics? = null,
+    val afterPatternMetrics: QuickPatternMetrics? = null,
+    val lastLatencySeconds: Double? = null,
     val analysisReport: AiAnalysisReport? = null,
     val grammarReport: GrammarReport? = null,
     val academicReport: AcademicImprovementReport? = null,
@@ -251,6 +260,14 @@ class MainViewModel(
         _workspace.update { it.copy(selectedStyle = style, errorMessage = null) }
     }
 
+    fun toggleAutoVerifyNaturalness(enabled: Boolean) {
+        _workspace.update { it.copy(autoVerifyNaturalness = enabled) }
+    }
+
+    fun toggleAutoDeepPolish(enabled: Boolean) {
+        _workspace.update { it.copy(autoDeepPolish = enabled) }
+    }
+
     fun updateTitle(newTitle: String) {
         _workspace.update { it.copy(title = newTitle.take(200)) }
     }
@@ -309,6 +326,10 @@ class MainViewModel(
                 redoStack = emptyList(),
                 errorMessage = null,
                 statusMessage = null,
+                beforePatternMetrics = null,
+                afterPatternMetrics = null,
+                lastLatencySeconds = null,
+                isVerifyingScore = false,
                 analysisReport = null,
                 grammarReport = null,
                 academicReport = null,
@@ -483,12 +504,20 @@ class MainViewModel(
         }
 
         viewModelScope.launch {
+            val startedAtMs = System.currentTimeMillis()
+            val shouldVerify = currentState.autoVerifyNaturalness &&
+                (tool == WritingToolType.HUMANIZER || tool == WritingToolType.PARAPHRASER)
+
             _workspace.update {
                 it.copy(
                     isProcessing = true,
+                    isVerifyingScore = shouldVerify,
                     errorMessage = null,
                     statusMessage = "Running ${tool.displayName}...",
                     outputText = "",
+                    beforePatternMetrics = null,
+                    afterPatternMetrics = null,
+                    lastLatencySeconds = null,
                     analysisReport = null,
                     grammarReport = null,
                     academicReport = null,
@@ -503,17 +532,76 @@ class MainViewModel(
                 var passages = emptyList<String>()
                 var grammarCount = 0
                 var summarySnippet = ""
+                var beforeMetrics: QuickPatternMetrics? = null
+                var afterMetrics: QuickPatternMetrics? = null
 
                 when (tool) {
-                    WritingToolType.HUMANIZER -> {
-                        finalOutput = aiRepository.humanizeText(text, style) { partial ->
-                            _workspace.update { it.copy(outputText = partial) }
-                        }
-                    }
+                    WritingToolType.HUMANIZER, WritingToolType.PARAPHRASER -> {
+                        coroutineScope {
+                            val beforeDeferred = if (shouldVerify) {
+                                async { aiRepository.quickPatternScore(text) }
+                            } else null
 
-                    WritingToolType.PARAPHRASER -> {
-                        finalOutput = aiRepository.paraphraseText(text, style) { partial ->
-                            _workspace.update { it.copy(outputText = partial) }
+                            finalOutput = if (tool == WritingToolType.HUMANIZER) {
+                                aiRepository.humanizeText(text, style) { partial ->
+                                    _workspace.update { it.copy(outputText = partial) }
+                                }
+                            } else {
+                                aiRepository.paraphraseText(text, style) { partial ->
+                                    _workspace.update { it.copy(outputText = partial) }
+                                }
+                            }
+
+                            if (shouldVerify) {
+                                _workspace.update {
+                                    it.copy(statusMessage = "Verifying naturalness & AI-pattern drop...")
+                                }
+                                beforeMetrics = beforeDeferred?.await()
+                                afterMetrics = aiRepository.quickPatternScore(finalOutput)
+                                _workspace.update {
+                                    it.copy(
+                                        beforePatternMetrics = beforeMetrics,
+                                        afterPatternMetrics = afterMetrics
+                                    )
+                                }
+                            }
+
+                            // Optional 2-pass Deep Polish when enabled and residual score > 12%
+                            if (currentState.autoDeepPolish &&
+                                (afterMetrics == null || afterMetrics!!.aiLikelihoodScore > 12)
+                            ) {
+                                val currentScoreLabel = afterMetrics?.aiLikelihoodScore?.let { "$it%" } ?: "initial pass"
+                                _workspace.update {
+                                    it.copy(statusMessage = "Running Deep Polish pass (from $currentScoreLabel)...")
+                                }
+                                finalOutput = if (tool == WritingToolType.HUMANIZER) {
+                                    aiRepository.humanizeText(
+                                        text = finalOutput,
+                                        style = style,
+                                        targetedSignals = afterMetrics?.remainingSignals.orEmpty(),
+                                        isDeepPass = true
+                                    ) { partial ->
+                                        _workspace.update { it.copy(outputText = partial) }
+                                    }
+                                } else {
+                                    aiRepository.paraphraseText(
+                                        text = finalOutput,
+                                        style = style,
+                                        targetedSignals = afterMetrics?.remainingSignals.orEmpty(),
+                                        isDeepPass = true
+                                    ) { partial ->
+                                        _workspace.update { it.copy(outputText = partial) }
+                                    }
+                                }
+                                if (shouldVerify) {
+                                    afterMetrics = aiRepository.quickPatternScore(finalOutput)
+                                }
+                            }
+                        }
+                        if (afterMetrics != null) {
+                            aiScore = afterMetrics!!.aiLikelihoodScore
+                            confidenceExp = afterMetrics!!.summaryNote
+                            passages = afterMetrics!!.remainingSignals
                         }
                     }
 
@@ -586,15 +674,20 @@ class MainViewModel(
                 )
 
                 val savedId = saveRes.getOrNull()
+                val elapsedSec = ((System.currentTimeMillis() - startedAtMs) / 100.0).toInt() / 10.0
                 _workspace.update {
                     it.copy(
                         activeDocumentId = savedId ?: it.activeDocumentId,
                         outputText = finalOutput,
                         isProcessing = false,
+                        isVerifyingScore = false,
+                        beforePatternMetrics = beforeMetrics ?: it.beforePatternMetrics,
+                        afterPatternMetrics = afterMetrics ?: it.afterPatternMetrics,
+                        lastLatencySeconds = elapsedSec,
                         statusMessage = if (saveRes.isSuccess) {
-                            "${tool.displayName} complete & saved to History."
+                            "${tool.displayName} complete in ${elapsedSec}s & saved to History."
                         } else {
-                            "${tool.displayName} complete (cloud sync warning: ${saveRes.exceptionOrNull()?.localizedMessage})."
+                            "${tool.displayName} complete in ${elapsedSec}s (cloud sync warning: ${saveRes.exceptionOrNull()?.localizedMessage})."
                         }
                     )
                 }
@@ -602,14 +695,117 @@ class MainViewModel(
                 Log.e(TAG, "AI processing timed out", e)
                 val msg = "AI request timed out. Please try again with a shorter passage."
                 repository.recordAiError(currentUserId, tool, wordCount, msg)
-                _workspace.update { it.copy(isProcessing = false, errorMessage = msg, statusMessage = null) }
+                _workspace.update { it.copy(isProcessing = false, isVerifyingScore = false, errorMessage = msg, statusMessage = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AI processing failed", e)
                 val msg = e.localizedMessage ?: "AI processing failed."
                 repository.recordAiError(currentUserId, tool, wordCount, msg)
-                _workspace.update { it.copy(isProcessing = false, errorMessage = msg, statusMessage = null) }
+                _workspace.update { it.copy(isProcessing = false, isVerifyingScore = false, errorMessage = msg, statusMessage = null) }
+            }
+        }
+    }
+
+    fun refineOutputDeeper() {
+        val currentState = _workspace.value
+        val currentOutput = currentState.outputText.trim()
+        val tool = currentState.selectedTool
+        if (currentOutput.isBlank() || currentState.isProcessing) return
+        if (tool != WritingToolType.HUMANIZER && tool != WritingToolType.PARAPHRASER) return
+
+        val profile = (userProfileState.value as? UiState.Success)?.data
+        val subscription = (subscriptionState.value as? UiState.Success)?.data
+        val account = (userAccountState.value as? UiState.Success)?.data
+        val isAdmin = isBootstrappedAdmin || account?.role == "admin"
+        val wordCount = currentOutput.split(Regex("\\s+")).count { it.isNotBlank() }.toLong()
+
+        if (!isAdmin && subscription != null) {
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            val dailyUsed = if (profile?.lastUsageDate == today) profile.dailyWordsUsed else 0L
+            if (dailyUsed + wordCount > subscription.dailyWordLimit) {
+                _workspace.update {
+                    it.copy(errorMessage = "Daily word limit reached ($dailyUsed / ${subscription.dailyWordLimit} words).")
+                }
+                return
+            }
+        }
+
+        viewModelScope.launch {
+            val startedAtMs = System.currentTimeMillis()
+            val signals = currentState.afterPatternMetrics?.remainingSignals.orEmpty()
+            val style = currentState.selectedStyle
+            _workspace.update {
+                it.copy(
+                    isProcessing = true,
+                    isVerifyingScore = currentState.autoVerifyNaturalness,
+                    errorMessage = null,
+                    statusMessage = "Deep-refining output to remove residual AI patterns..."
+                )
+            }
+            try {
+                val refined = if (tool == WritingToolType.HUMANIZER) {
+                    aiRepository.humanizeText(
+                        text = currentOutput,
+                        style = style,
+                        targetedSignals = signals,
+                        isDeepPass = true
+                    ) { partial ->
+                        _workspace.update { it.copy(outputText = partial) }
+                    }
+                } else {
+                    aiRepository.paraphraseText(
+                        text = currentOutput,
+                        style = style,
+                        targetedSignals = signals,
+                        isDeepPass = true
+                    ) { partial ->
+                        _workspace.update { it.copy(outputText = partial) }
+                    }
+                }
+
+                val afterMetrics = if (currentState.autoVerifyNaturalness) {
+                    _workspace.update { it.copy(statusMessage = "Re-checking AI-pattern level...") }
+                    aiRepository.quickPatternScore(refined)
+                } else {
+                    null
+                }
+
+                val saveRes = repository.recordToolRun(
+                    uid = currentUserId,
+                    existingDocumentId = currentState.activeDocumentId,
+                    title = currentState.title,
+                    toolType = tool,
+                    originalText = currentState.inputText.trim(),
+                    improvedText = refined,
+                    wordCount = wordCount,
+                    characterCount = currentState.inputText.length.toLong(),
+                    sourceFormat = currentState.sourceFormat,
+                    styleOption = "$style (Deep)",
+                    aiLikelihoodScore = afterMetrics?.aiLikelihoodScore ?: -1,
+                    confidenceExplanation = afterMetrics?.summaryNote.orEmpty(),
+                    highlightedPassages = afterMetrics?.remainingSignals.orEmpty(),
+                    currentProfile = profile
+                )
+
+                val elapsedSec = ((System.currentTimeMillis() - startedAtMs) / 100.0).toInt() / 10.0
+                _workspace.update {
+                    it.copy(
+                        activeDocumentId = saveRes.getOrNull() ?: it.activeDocumentId,
+                        outputText = refined,
+                        isProcessing = false,
+                        isVerifyingScore = false,
+                        afterPatternMetrics = afterMetrics ?: it.afterPatternMetrics,
+                        lastLatencySeconds = elapsedSec,
+                        statusMessage = "Deep refinement complete in ${elapsedSec}s."
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Deep refinement failed", e)
+                val msg = e.localizedMessage ?: "Deep refinement failed."
+                _workspace.update { it.copy(isProcessing = false, isVerifyingScore = false, errorMessage = msg, statusMessage = null) }
             }
         }
     }

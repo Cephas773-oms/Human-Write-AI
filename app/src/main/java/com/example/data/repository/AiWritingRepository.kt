@@ -6,6 +6,7 @@ import com.example.data.model.AiAnalysisReport
 import com.example.data.model.GrammarIssue
 import com.example.data.model.GrammarReport
 import com.example.data.model.HighlightedPassage
+import com.example.data.model.QuickPatternMetrics
 import com.example.data.model.SummaryReport
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
@@ -30,6 +31,7 @@ private const val PRIMARY_MODEL = "gemini-4-hydrogen"
 private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val QUICK_SCORE_TIMEOUT_MS = 12_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -73,6 +75,14 @@ class AiWritingRepository {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            val msg = e.message.orEmpty().lowercase()
+            if ("app check" in msg) {
+                Log.e(TAG, "App Check rejected AI request: ${e.message}", e)
+                throw IllegalStateException(
+                    "Firebase App Check token is invalid. If you installed a debug APK directly on a phone, generate and install a Release APK from AI Studio (Settings > Generate APK) or test in the AI Studio preview.",
+                    e
+                )
+            }
             if (!isTransientAiFailure(e)) throw e
             Log.w(TAG, "Primary model hit transient failure; falling back", e)
         }
@@ -82,12 +92,16 @@ class AiWritingRepository {
     private fun createTextModel(
         modelName: String,
         level: ThinkingLevel,
-        systemInstructionText: String
+        systemInstructionText: String,
+        temperatureValue: Float? = null,
+        topPValue: Float? = null
     ): GenerativeModel = Firebase.ai.generativeModel(
         modelName = modelName,
         systemInstruction = content { text(systemInstructionText) },
         generationConfig = generationConfig {
             maxOutputTokens = 4096
+            if (temperatureValue != null) temperature = temperatureValue
+            if (topPValue != null) topP = topPValue
             thinkingConfig = thinkingConfig {
                 thinkingLevel = level
             }
@@ -99,7 +113,8 @@ class AiWritingRepository {
         level: ThinkingLevel,
         schema: Schema,
         systemInstructionText: String,
-        maxTokens: Int = 6144
+        maxTokens: Int = 6144,
+        temperatureValue: Float? = null
     ): GenerativeModel = Firebase.ai.generativeModel(
         modelName = modelName,
         systemInstruction = content { text(systemInstructionText) },
@@ -107,6 +122,7 @@ class AiWritingRepository {
             responseMimeType = "application/json"
             responseSchema = schema
             maxOutputTokens = maxTokens
+            if (temperatureValue != null) temperature = temperatureValue
             thinkingConfig = thinkingConfig {
                 thinkingLevel = level
             }
@@ -114,32 +130,68 @@ class AiWritingRepository {
     )
 
     // --- 1. AI Humanizer ---
+    private val humanizerInstruction = """
+        You are an elite human developmental editor and academic ghostwriter.
+        Your mission is to transform stiff, formulaic, or AI-sounding drafts into genuinely natural human prose with authentic rhythm, varied syntax, and organic word choice — while keeping 100% of original facts, figures, citations, quotes, and technical terms intact.
+        Core linguistic rules:
+        1. High Burstiness: Vary sentence length sharply. Mix short, direct sentences (5-11 words) with mid-length analytical sentences (14-21 words) and occasional layered sentences (24-32 words). Never repeat the same sentence length or clause opening three times in a row.
+        2. Zero AI Clichés: Strip stereotypical AI markers unless inside a direct quote or technical proper name — never output "delve", "tapestry", "multifaceted", "testament", "pivotal", "underscore", "paramount", "foster", "navigate", "landscape", "realm", "myriad", "embark", "symphony", "spearhead", "utilize", "leverage", "plays a crucial role", "it is worth noting", "it is important to note", or robotic chains of "Moreover,", "Furthermore,", "Additionally,", "In conclusion,".
+        3. Break Robotic Symmetry: Replace repetitive three-item lists, balanced "not only... but also..." structures, and passive nominalizations ("conduct an analysis of") with crisp, direct human phrasing ("analyze").
+        4. Strict Fidelity: Preserve all citations like (Author, 2024) or [1], statistics, proper nouns, and specialized terminology accurately. Never invent claims or references.
+        5. Output ONLY the rewritten text without headings, notes, or markdown wrappers.
+    """.trimIndent()
+
     private val humanizerPrimary by lazy {
         createTextModel(
             PRIMARY_MODEL,
             ThinkingLevel.LOW,
-            "You are an expert human editor. Rewrite text into natural, authentic, varied human prose while strictly preserving original meaning, factual claims, data points, and specialized technical terminology. Output only the rewritten text without preamble or commentary."
+            humanizerInstruction,
+            temperatureValue = 0.88f,
+            topPValue = 0.95f
         )
     }
     private val humanizerFallback by lazy {
         createTextModel(
             FALLBACK_MODEL,
             ThinkingLevel.MINIMAL,
-            "You are an expert human editor. Rewrite text into natural, authentic, varied human prose while strictly preserving original meaning, factual claims, data points, and specialized technical terminology. Output only the rewritten text without preamble or commentary."
+            humanizerInstruction,
+            temperatureValue = 0.88f,
+            topPValue = 0.95f
         )
     }
 
     suspend fun humanizeText(
         text: String,
         style: String,
+        targetedSignals: List<String> = emptyList(),
+        isDeepPass: Boolean = false,
         onChunk: (String) -> Unit
     ): String = runWithFallback(humanizerPrimary, humanizerFallback) { model ->
+        val modeGuidance = when (style) {
+            "Deep Natural" -> "Maximum natural human cadence. Thoroughly recast syntax, replace stiff academic filler with crisp lived-in prose, and maximize sentence-length variety while keeping all facts and citations exact."
+            "Academic Human" -> "Write like an experienced university researcher or journal author: scholarly, clear, direct, grounded, with natural academic hedging ('points to', 'suggests') and zero mechanical transition filler. Preserve all citations verbatim."
+            "Formal" -> "Polished, authoritative executive/professional voice with crisp clarity and zero robotic phrasing."
+            "Simple" -> "Plain, direct, accessible everyday language with short clear clauses and zero pretentious jargon."
+            "Conversational" -> "Warm, natural, human voice with fluid rhythm, occasional contractions where fitting, and effortless transitions."
+            else -> "Natural, varied human prose matching the requested $style tone."
+        }
+        val extraTargeting = buildString {
+            if (isDeepPass) {
+                appendLine("- DEEP REFINE PASS: The previous draft still showed residual mechanical symmetry or predictable phrasing. Completely recast sentence openings, break long uniform clauses into uneven natural cadences, and eliminate any leftover formal filler.")
+            }
+            if (targetedSignals.isNotEmpty()) {
+                appendLine("- Specifically fix these remaining stylistic signals: ${targetedSignals.joinToString("; ")}")
+            }
+        }.trim()
+
         val prompt = """
-            Rewrite the following text in a $style style so it reads naturally and fluently like thoughtful human writing.
+            Humanize the following text using the "$style" mode.
+            Mode guidance: $modeGuidance
             Requirements:
-            - Vary sentence cadence and avoid robotic transitions or repetitive phrasing.
-            - Preserve all original facts, arguments, numbers, citations, and domain-specific technical terms accurately.
-            - Do not add commentary or headings; output only the rewritten text.
+            - Completely rewrite sentence architecture rather than just swapping isolated synonyms.
+            - Keep paragraph intent, logical flow, citations, numbers, dates, and specialized domain terms 100% accurate.
+            ${if (extraTargeting.isNotBlank()) extraTargeting else "- Ensure smooth, idiomatic, unmistakably human rhythm throughout."}
+            - Output ONLY the rewritten text.
 
             Text:
             $text
@@ -157,7 +209,7 @@ class AiWritingRepository {
         result
     }
 
-    // --- 2. AI Content Analyzer ---
+    // --- 2. AI Content Analyzer & Fast Pattern Meter ---
     private val analyzerSchema = Schema.obj(
         properties = mapOf(
             "aiLikelihoodScore" to Schema.integer(description = "Estimated AI-like linguistic pattern score from 0 to 100"),
@@ -183,13 +235,75 @@ class AiWritingRepository {
     )
 
     private val analyzerInstruction =
-        "You are a forensic computational linguist. Analyze linguistic patterns associated with AI-generated text (burstiness, syntactic uniformity, formulaic transitions, hedging density). Never claim that any score proves authorship; always explain uncertainty clearly, especially on short, technical, or ESL academic prose."
+        "You are a forensic computational linguist. Analyze linguistic patterns associated with AI-generated text (burstiness, syntactic uniformity, formulaic transitions, hedging density, AI clichés). Never claim that any score proves authorship; always explain uncertainty clearly, especially on short, technical, or ESL academic prose."
 
     private val analyzerPrimary by lazy {
-        createJsonModel(PRIMARY_MODEL, ThinkingLevel.LOW, analyzerSchema, analyzerInstruction, maxTokens = 6144)
+        createJsonModel(PRIMARY_MODEL, ThinkingLevel.LOW, analyzerSchema, analyzerInstruction, maxTokens = 6144, temperatureValue = 0.2f)
     }
     private val analyzerFallback by lazy {
-        createJsonModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, analyzerSchema, analyzerInstruction, maxTokens = 6144)
+        createJsonModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, analyzerSchema, analyzerInstruction, maxTokens = 6144, temperatureValue = 0.2f)
+    }
+
+    private val quickScoreSchema = Schema.obj(
+        properties = mapOf(
+            "aiLikelihoodScore" to Schema.integer(description = "Estimated AI-like stylistic pattern score from 0 to 100"),
+            "summaryNote" to Schema.string(description = "One short sentence summarizing burstiness, transition naturalness, and predictability"),
+            "remainingSignals" to Schema.array(
+                items = Schema.string(),
+                description = "Up to 3 short phrases naming any remaining AI-like stylistic patterns, or empty if natural"
+            )
+        )
+    )
+
+    private val quickScoreModel by lazy {
+        createJsonModel(
+            FALLBACK_MODEL,
+            ThinkingLevel.MINIMAL,
+            quickScoreSchema,
+            "You are a fast computational-linguistics scorer. Score stylistic AI-pattern likelihood (0-100) based on sentence burstiness, cliché density, predictable openings, and structural symmetry. Be strict on AI clichés/uniform cadence and reward authentic human rhythm.",
+            maxTokens = 512,
+            temperatureValue = 0.15f
+        )
+    }
+
+    suspend fun quickPatternScore(text: String): QuickPatternMetrics? {
+        if (text.trim().length < 25) return null
+        return try {
+            val jsonStr = withTimeout(QUICK_SCORE_TIMEOUT_MS) {
+                val prompt = """
+                    Score the stylistic AI-pattern likelihood (0-100) of this text.
+                    Output JSON with aiLikelihoodScore (0-100), one short summaryNote, and up to 3 brief remainingSignals (empty list if score <= 15).
+                    Text:
+                    ${text.take(6000)}
+                """.trimIndent()
+                val buffer = StringBuilder()
+                quickScoreModel.generateContentStream(prompt).collect { chunk ->
+                    buffer.append(chunk.text.orEmpty())
+                }
+                buffer.toString()
+            }
+            if (jsonStr.isBlank()) return null
+            val obj = JSONObject(jsonStr)
+            val signalsArr = obj.optJSONArray("remainingSignals")
+            val signals = buildList {
+                if (signalsArr != null) {
+                    for (i in 0 until signalsArr.length()) {
+                        val s = signalsArr.optString(i, "").trim()
+                        if (s.isNotBlank()) add(s)
+                    }
+                }
+            }.take(3)
+            QuickPatternMetrics(
+                aiLikelihoodScore = obj.optInt("aiLikelihoodScore", 0).coerceIn(0, 100),
+                summaryNote = obj.optString("summaryNote", "Probabilistic stylistic pattern assessment."),
+                remainingSignals = signals
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Quick pattern score skipped: ${e.message}")
+            null
+        }
     }
 
     suspend fun analyzeAiContent(text: String, style: String): AiAnalysisReport {
@@ -243,31 +357,62 @@ class AiWritingRepository {
     }
 
     // --- 3. Paraphrasing Tool ---
+    private val paraphraserInstruction = """
+        You are an expert human paraphrasing editor built for academic and professional writing.
+        Restructure sentences from the ground up — changing clause order, voice, and phrasing naturally — while strictly preserving core meaning, logical relationships, citations, numbers, and specialized technical terminology.
+        Avoid stiff thesaurus-swapping and avoid stereotypical AI clichés ("delve", "tapestry", "underscore", "multifaceted", "moreover/furthermore" chains). Vary sentence cadence naturally. Output only the paraphrased text.
+    """.trimIndent()
+
     private val paraphraserPrimary by lazy {
         createTextModel(
             PRIMARY_MODEL,
             ThinkingLevel.LOW,
-            "You are a precision academic paraphrasing assistant. Restructure sentences and paragraphs smoothly in the requested style while preserving exact meaning, nuance, and specialized technical terminology. Output only the paraphrased text."
+            paraphraserInstruction,
+            temperatureValue = 0.82f,
+            topPValue = 0.94f
         )
     }
     private val paraphraserFallback by lazy {
         createTextModel(
             FALLBACK_MODEL,
             ThinkingLevel.MINIMAL,
-            "You are a precision academic paraphrasing assistant. Restructure sentences and paragraphs smoothly in the requested style while preserving exact meaning, nuance, and specialized technical terminology. Output only the paraphrased text."
+            paraphraserInstruction,
+            temperatureValue = 0.82f,
+            topPValue = 0.94f
         )
     }
 
     suspend fun paraphraseText(
         text: String,
         style: String,
+        targetedSignals: List<String> = emptyList(),
+        isDeepPass: Boolean = false,
         onChunk: (String) -> Unit
     ): String = runWithFallback(paraphraserPrimary, paraphraserFallback) { model ->
+        val modeDetails = when (style) {
+            "Deep Rewrite" -> "Substantially overhaul sentence structure, clause sequencing, and phrasing for natural human flow and zero robotic transitions while preserving every factual point and citation."
+            "Fluency" -> "Maximize readability and smoothness; fix awkward or stiff transitions so sentences glide effortlessly like skilled human writing."
+            "Academic" -> "Use disciplined scholarly prose with natural academic register, varied sentence cadence, and intact citations/technical terms."
+            "Concise" -> "Tighten expression by ~25% without losing any essential facts, data, or nuance; cut redundant filler."
+            "Expand" -> "Elaborate logical connections and clarity smoothly in natural human prose without inventing unsupported facts or fluff."
+            else -> "Balanced, clear, natural human paraphrase preserving original tone and meaning."
+        }
+        val extraTargeting = buildString {
+            if (isDeepPass) {
+                appendLine("- DEEP REWRITE PASS: Aggressively break predictable openings and uniform clause lengths from the previous version while preserving meaning and citations.")
+            }
+            if (targetedSignals.isNotEmpty()) {
+                appendLine("- Address these remaining stylistic signals: ${targetedSignals.joinToString("; ")}")
+            }
+        }.trim()
+
         val prompt = """
-            Paraphrase the following text using the "$style" paraphrasing style.
+            Paraphrase the following text using the "$style" mode.
+            Mode guidance: $modeDetails
             Rules:
-            - Preserve the original meaning and logical relationships.
+            - Preserve the original meaning, facts, numbers, and logical relationships.
             - Keep established technical terms, proper nouns, formulas, and citations intact rather than swapping them for awkward synonyms.
+            ${if (extraTargeting.isNotBlank()) extraTargeting else "- Ensure varied sentence rhythm and natural human phrasing."}
             - Output only the paraphrased text.
 
             Text:
