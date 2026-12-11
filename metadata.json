@@ -1,0 +1,6 @@
+{
+  "name": "HumanWrite AI",
+  "description": "AI-powered academic writing assistant platform for humanizing, paraphrasing, grammar checking, academic improvement, AI analysis, and summarization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit admin role grant document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Granted admin UID" },
+        "email": { "type": "string", "description": "Admin email address" },
+        "grantedBy": { "type": "string", "description": "Granting admin UID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "email", "grantedBy", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Core user authentication and role record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "displayName", "role", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Academic profile and cumulative usage statistics for a student or admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "institution": { "type": "string" },
+        "academicLevel": { "type": "string" },
+        "bio": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "totalDocumentsProcessed": { "type": "integer" },
+        "totalWordsProcessed": { "type": "integer" },
+        "dailyWordsUsed": { "type": "integer" },
+        "monthlyWordsUsed": { "type": "integer" },
+        "lastUsageDate": { "type": "string" },
+        "lastUsageMonth": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "fullName", "institution", "academicLevel", "bio",
+        "totalDocumentsProcessed", "totalWordsProcessed", "dailyWordsUsed",
+        "monthlyWordsUsed", "lastUsageDate", "lastUsageMonth", "createdAt", "updatedAt"
+      ]
+    },
+    "WritingDocument": {
+      "title": "WritingDocument",
+      "description": "Processed academic writing document storing original and AI-improved text.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "toolType": { "type": "string", "enum": ["HUMANIZER", "ANALYZER", "PARAPHRASER", "GRAMMAR", "ACADEMIC", "SUMMARIZER"] },
+        "originalText": { "type": "string" },
+        "improvedText": { "type": "string" },
+        "wordCount": { "type": "integer" },
+        "characterCount": { "type": "integer" },
+        "sourceFormat": { "type": "string", "enum": ["TEXT", "TXT", "DOCX", "PDF"] },
+        "styleOption": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "title", "toolType", "originalText", "improvedText",
+        "wordCount", "characterCount", "sourceFormat", "styleOption", "createdAt", "updatedAt"
+      ]
+    },
+    "WritingHistory": {
+      "title": "WritingHistory",
+      "description": "Chronological activity log of writing tool runs.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "toolType": { "type": "string", "enum": ["HUMANIZER", "ANALYZER", "PARAPHRASER", "GRAMMAR", "ACADEMIC", "SUMMARIZER"] },
+        "actionSummary": { "type": "string" },
+        "wordsProcessed": { "type": "integer" },
+        "styleUsed": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "documentId", "toolType", "actionSummary", "wordsProcessed", "styleUsed", "createdAt"]
+    },
+    "AIAnalysisResult": {
+      "title": "AIAnalysisResult",
+      "description": "Structured AI content likelihood, grammar issue count, or summary breakdown.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "toolType": { "type": "string", "enum": ["HUMANIZER", "ANALYZER", "PARAPHRASER", "GRAMMAR", "ACADEMIC", "SUMMARIZER"] },
+        "aiLikelihoodScore": { "type": "integer" },
+        "confidenceExplanation": { "type": "string" },
+        "highlightedPassages": { "type": "array" },
+        "grammarIssuesCount": { "type": "integer" },
+        "summaryText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "documentId", "toolType", "aiLikelihoodScore",
+        "confidenceExplanation", "highlightedPassages", "grammarIssuesCount", "summaryText", "createdAt"
+      ]
+    },
+    "UsageRecord": {
+      "title": "UsageRecord",
+      "description": "Per-invocation usage and AI error telemetry record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "toolType": { "type": "string", "enum": ["HUMANIZER", "ANALYZER", "PARAPHRASER", "GRAMMAR", "ACADEMIC", "SUMMARIZER"] },
+        "wordsUsed": { "type": "integer" },
+        "documentsIncrement": { "type": "integer" },
+        "status": { "type": "string", "enum": ["SUCCESS", "ERROR"] },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "toolType", "wordsUsed", "documentsIncrement", "status", "errorMessage", "createdAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "User subscription plan and configured quotas.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "EXPIRED", "CANCELLED"] },
+        "dailyWordLimit": { "type": "integer" },
+        "monthlyWordLimit": { "type": "integer" },
+        "maxDocuments": { "type": "integer" },
+        "enabledTools": { "type": "array" },
+        "durationDays": { "type": "integer" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "planTier", "status", "dailyWordLimit", "monthlyWordLimit",
+        "maxDocuments", "enabledTools", "durationDays", "createdAt", "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Subscription upgrade or payment gateway transaction record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subscriptionId": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "amountCents": { "type": "integer" },
+        "currency": { "type": "string" },
+        "paymentProvider": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_CONFIG", "COMPLETED", "FAILED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "subscriptionId", "planTier", "amountCents",
+        "currency", "paymentProvider", "status", "notes", "createdAt"
+      ]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Global platform plan defaults, limits, and payment configuration state.",
+      "type": "object",
+      "properties": {
+        "freeDailyWordLimit": { "type": "integer" },
+        "freeMonthlyWordLimit": { "type": "integer" },
+        "freeMaxDocuments": { "type": "integer" },
+        "freeEnabledTools": { "type": "array" },
+        "premiumDailyWordLimit": { "type": "integer" },
+        "premiumMonthlyWordLimit": { "type": "integer" },
+        "premiumMaxDocuments": { "type": "integer" },
+        "premiumEnabledTools": { "type": "array" },
+        "premiumDurationDays": { "type": "integer" },
+        "maxDocumentChars": { "type": "integer" },
+        "paymentsEnabled": { "type": "boolean" },
+        "paymentGatewayLabel": { "type": "string" },
+        "maintenanceNotice": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "freeDailyWordLimit", "freeMonthlyWordLimit", "freeMaxDocuments", "freeEnabledTools",
+        "premiumDailyWordLimit", "premiumMonthlyWordLimit", "premiumMaxDocuments", "premiumEnabledTools",
+        "premiumDurationDays", "maxDocumentChars", "paymentsEnabled", "paymentGatewayLabel",
+        "maintenanceNotice", "updatedBy", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Admin role grants"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User accounts and roles"
+    },
+    "/user_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Academic profiles and usage stats"
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/WritingDocument" },
+      "description": "Saved writing documents"
+    },
+    "/writing_history/{historyId}": {
+      "schema": { "$ref": "#/entities/WritingHistory" },
+      "description": "Chronological writing activity log"
+    },
+    "/ai_analysis_results/{analysisId}": {
+      "schema": { "$ref": "#/entities/AIAnalysisResult" },
+      "description": "Structured AI analysis results"
+    },
+    "/usage_records/{recordId}": {
+      "schema": { "$ref": "#/entities/UsageRecord" },
+      "description": "Per-invocation usage and AI error records"
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "User subscription plans"
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Subscription payment records"
+    },
+    "/system_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Platform-wide configuration settings"
+    }
+  }
+}

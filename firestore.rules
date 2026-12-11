@@ -1,0 +1,334 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'cephasamuyao@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidToolType(t) {
+      return t in ['HUMANIZER', 'ANALYZER', 'PARAPHRASER', 'GRAMMAR', 'ACADEMIC', 'SUMMARIZER'];
+    }
+
+    function isValidAdminGrant(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.role in ['student', 'admin'] &&
+             data.accountStatus in ['active', 'suspended'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.institution is string && data.institution.size() <= 160 &&
+             data.academicLevel is string && data.academicLevel.size() <= 80 &&
+             data.bio is string && data.bio.size() <= 400 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 600)) &&
+             data.totalDocumentsProcessed is int && data.totalDocumentsProcessed >= 0 &&
+             data.totalWordsProcessed is int && data.totalWordsProcessed >= 0 &&
+             data.dailyWordsUsed is int && data.dailyWordsUsed >= 0 &&
+             data.monthlyWordsUsed is int && data.monthlyWordsUsed >= 0 &&
+             data.lastUsageDate is string && data.lastUsageDate.size() <= 20 &&
+             data.lastUsageMonth is string && data.lastUsageMonth.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDocument(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             isValidToolType(data.toolType) &&
+             data.originalText is string && data.originalText.size() >= 1 && data.originalText.size() <= 100000 &&
+             data.improvedText is string && data.improvedText.size() <= 120000 &&
+             data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 50000 &&
+             data.characterCount is int && data.characterCount >= 0 && data.characterCount <= 120000 &&
+             data.sourceFormat in ['TEXT', 'TXT', 'DOCX', 'PDF'] &&
+             data.styleOption is string && data.styleOption.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWritingHistory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.documentId is string && data.documentId.size() <= 128 &&
+             isValidToolType(data.toolType) &&
+             data.actionSummary is string && data.actionSummary.size() >= 1 && data.actionSummary.size() <= 300 &&
+             data.wordsProcessed is int && data.wordsProcessed >= 0 && data.wordsProcessed <= 50000 &&
+             data.styleUsed is string && data.styleUsed.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAIAnalysisResult(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.documentId is string && data.documentId.size() <= 128 &&
+             isValidToolType(data.toolType) &&
+             data.aiLikelihoodScore is int && data.aiLikelihoodScore >= -1 && data.aiLikelihoodScore <= 100 &&
+             data.confidenceExplanation is string && data.confidenceExplanation.size() <= 4000 &&
+             data.highlightedPassages is list && data.highlightedPassages.size() <= 25 &&
+             (data.highlightedPassages.size() == 0 || data.highlightedPassages[0] is string) &&
+             data.grammarIssuesCount is int && data.grammarIssuesCount >= 0 && data.grammarIssuesCount <= 500 &&
+             data.summaryText is string && data.summaryText.size() <= 15000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidUsageRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidToolType(data.toolType) &&
+             data.wordsUsed is int && data.wordsUsed >= 0 && data.wordsUsed <= 50000 &&
+             data.documentsIncrement is int && data.documentsIncrement >= 0 && data.documentsIncrement <= 1 &&
+             data.status in ['SUCCESS', 'ERROR'] &&
+             data.errorMessage is string && data.errorMessage.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSubscription(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.planTier in ['FREE', 'PREMIUM'] &&
+             data.status in ['ACTIVE', 'EXPIRED', 'CANCELLED'] &&
+             data.dailyWordLimit is int && data.dailyWordLimit >= 0 && data.dailyWordLimit <= 1000000 &&
+             data.monthlyWordLimit is int && data.monthlyWordLimit >= 0 && data.monthlyWordLimit <= 10000000 &&
+             data.maxDocuments is int && data.maxDocuments >= 0 && data.maxDocuments <= 100000 &&
+             data.enabledTools is list && data.enabledTools.size() <= 6 &&
+             (data.enabledTools.size() == 0 || data.enabledTools[0] is string) &&
+             data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 3650 &&
+             (!('expiresAt' in data) || data.expiresAt is timestamp) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.subscriptionId is string && data.subscriptionId.size() >= 1 && data.subscriptionId.size() <= 128 &&
+             data.planTier in ['FREE', 'PREMIUM'] &&
+             data.amountCents is int && data.amountCents >= 0 && data.amountCents <= 1000000 &&
+             data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 10 &&
+             data.paymentProvider is string && data.paymentProvider.size() >= 1 && data.paymentProvider.size() <= 60 &&
+             data.status in ['PENDING_CONFIG', 'COMPLETED', 'FAILED'] &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSystemSettings(data) {
+      return data.freeDailyWordLimit is int && data.freeDailyWordLimit >= 100 && data.freeDailyWordLimit <= 1000000 &&
+             data.freeMonthlyWordLimit is int && data.freeMonthlyWordLimit >= 500 && data.freeMonthlyWordLimit <= 10000000 &&
+             data.freeMaxDocuments is int && data.freeMaxDocuments >= 1 && data.freeMaxDocuments <= 100000 &&
+             data.freeEnabledTools is list && data.freeEnabledTools.size() <= 6 &&
+             (data.freeEnabledTools.size() == 0 || data.freeEnabledTools[0] is string) &&
+             data.premiumDailyWordLimit is int && data.premiumDailyWordLimit >= 1000 && data.premiumDailyWordLimit <= 1000000 &&
+             data.premiumMonthlyWordLimit is int && data.premiumMonthlyWordLimit >= 5000 && data.premiumMonthlyWordLimit <= 10000000 &&
+             data.premiumMaxDocuments is int && data.premiumMaxDocuments >= 10 && data.premiumMaxDocuments <= 100000 &&
+             data.premiumEnabledTools is list && data.premiumEnabledTools.size() <= 6 &&
+             (data.premiumEnabledTools.size() == 0 || data.premiumEnabledTools[0] is string) &&
+             data.premiumDurationDays is int && data.premiumDurationDays >= 1 && data.premiumDurationDays <= 3650 &&
+             data.maxDocumentChars is int && data.maxDocumentChars >= 1000 && data.maxDocumentChars <= 200000 &&
+             data.paymentsEnabled is bool &&
+             data.paymentGatewayLabel is string && data.paymentGatewayLabel.size() <= 100 &&
+             data.maintenanceNotice is string && data.maintenanceNotice.size() <= 500 &&
+             data.updatedBy is string && data.updatedBy.size() <= 128 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'email', 'grantedBy', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'grantedBy', 'createdAt']) &&
+                       isValidAdminGrant(incoming());
+      allow update: if isAdmin() && isValidId(userId) &&
+                       isValidAdminGrant(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'grantedBy']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming()) &&
+                       (isAdmin() || (incoming().role == 'student' && incoming().accountStatus == 'active'));
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'accountStatus', 'updatedAt'])) ||
+                         (request.auth.uid == userId &&
+                          incoming().role == existing().role &&
+                          incoming().accountStatus == existing().accountStatus &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+                       );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /user_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'institution', 'academicLevel', 'bio', 'totalDocumentsProcessed', 'totalWordsProcessed', 'dailyWordsUsed', 'monthlyWordsUsed', 'lastUsageDate', 'lastUsageMonth', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'institution', 'academicLevel', 'bio', 'photoUrl', 'totalDocumentsProcessed', 'totalWordsProcessed', 'dailyWordsUsed', 'monthlyWordsUsed', 'lastUsageDate', 'lastUsageMonth', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isAdmin() || request.auth.uid == userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'institution', 'academicLevel', 'bio', 'photoUrl', 'totalDocumentsProcessed', 'totalWordsProcessed', 'dailyWordsUsed', 'monthlyWordsUsed', 'lastUsageDate', 'lastUsageMonth', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /documents/{documentId} {
+      allow get: if isSignedIn() && isValidId(documentId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(documentId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'title', 'toolType', 'originalText', 'improvedText', 'wordCount', 'characterCount', 'sourceFormat', 'styleOption', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'toolType', 'originalText', 'improvedText', 'wordCount', 'characterCount', 'sourceFormat', 'styleOption', 'createdAt', 'updatedAt']) &&
+                       isValidDocument(incoming());
+      allow update: if isSignedIn() && isValidId(documentId) &&
+                       isValidDocument(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (isAdmin() || existing().userId == request.auth.uid) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'toolType', 'originalText', 'improvedText', 'wordCount', 'characterCount', 'sourceFormat', 'styleOption', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(documentId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /writing_history/{historyId} {
+      allow get: if isSignedIn() && isValidId(historyId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(historyId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'documentId', 'toolType', 'actionSummary', 'wordsProcessed', 'styleUsed', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'documentId', 'toolType', 'actionSummary', 'wordsProcessed', 'styleUsed', 'createdAt']) &&
+                       isValidWritingHistory(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(historyId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /ai_analysis_results/{analysisId} {
+      allow get: if isSignedIn() && isValidId(analysisId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(analysisId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'documentId', 'toolType', 'aiLikelihoodScore', 'confidenceExplanation', 'highlightedPassages', 'grammarIssuesCount', 'summaryText', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'documentId', 'toolType', 'aiLikelihoodScore', 'confidenceExplanation', 'highlightedPassages', 'grammarIssuesCount', 'summaryText', 'createdAt']) &&
+                       isValidAIAnalysisResult(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(analysisId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /usage_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(recordId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'toolType', 'wordsUsed', 'documentsIncrement', 'status', 'errorMessage', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'toolType', 'wordsUsed', 'documentsIncrement', 'status', 'errorMessage', 'createdAt']) &&
+                       isValidUsageRecord(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow get: if isSignedIn() && isValidId(subscriptionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(subscriptionId) &&
+                       isValidSubscription(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'planTier', 'status', 'dailyWordLimit', 'monthlyWordLimit', 'maxDocuments', 'enabledTools', 'durationDays', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'planTier', 'status', 'dailyWordLimit', 'monthlyWordLimit', 'maxDocuments', 'enabledTools', 'durationDays', 'expiresAt', 'createdAt', 'updatedAt']) &&
+                       (
+                         isAdmin() ||
+                         (incoming().userId == request.auth.uid &&
+                          subscriptionId == request.auth.uid &&
+                          incoming().planTier == 'FREE' &&
+                          incoming().status == 'ACTIVE')
+                       );
+      allow update: if isAdmin() && isValidId(subscriptionId) &&
+                       isValidSubscription(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['planTier', 'status', 'dailyWordLimit', 'monthlyWordLimit', 'maxDocuments', 'enabledTools', 'durationDays', 'expiresAt', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(subscriptionId);
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isSignedIn() && isValidId(transactionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(transactionId) &&
+                       isValidTransaction(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'subscriptionId', 'planTier', 'amountCents', 'currency', 'paymentProvider', 'status', 'notes', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subscriptionId', 'planTier', 'amountCents', 'currency', 'paymentProvider', 'status', 'notes', 'createdAt']) &&
+                       (
+                         isAdmin() ||
+                         (incoming().userId == request.auth.uid && incoming().status == 'PENDING_CONFIG')
+                       );
+      allow update: if isAdmin() && isValidId(transactionId) &&
+                       isValidTransaction(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes']);
+      allow delete: if isAdmin() && isValidId(transactionId);
+    }
+
+    match /system_settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && settingId == 'global';
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(settingId) && settingId == 'global' &&
+                       incoming().keys().hasAll(['freeDailyWordLimit', 'freeMonthlyWordLimit', 'freeMaxDocuments', 'freeEnabledTools', 'premiumDailyWordLimit', 'premiumMonthlyWordLimit', 'premiumMaxDocuments', 'premiumEnabledTools', 'premiumDurationDays', 'maxDocumentChars', 'paymentsEnabled', 'paymentGatewayLabel', 'maintenanceNotice', 'updatedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['freeDailyWordLimit', 'freeMonthlyWordLimit', 'freeMaxDocuments', 'freeEnabledTools', 'premiumDailyWordLimit', 'premiumMonthlyWordLimit', 'premiumMaxDocuments', 'premiumEnabledTools', 'premiumDurationDays', 'maxDocumentChars', 'paymentsEnabled', 'paymentGatewayLabel', 'maintenanceNotice', 'updatedBy', 'updatedAt']) &&
+                       isValidSystemSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && settingId == 'global' &&
+                       isValidSystemSettings(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['freeDailyWordLimit', 'freeMonthlyWordLimit', 'freeMaxDocuments', 'freeEnabledTools', 'premiumDailyWordLimit', 'premiumMonthlyWordLimit', 'premiumMaxDocuments', 'premiumEnabledTools', 'premiumDurationDays', 'maxDocumentChars', 'paymentsEnabled', 'paymentGatewayLabel', 'maintenanceNotice', 'updatedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}
