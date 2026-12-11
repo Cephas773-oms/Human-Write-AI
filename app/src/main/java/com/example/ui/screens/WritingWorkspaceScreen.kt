@@ -104,6 +104,7 @@ fun WritingWorkspaceScreen(
     onImportUri: (Context, Uri) -> Unit,
     onExportUri: (Context, Uri, DocumentSourceFormat) -> Unit,
     onRunTool: () -> Unit,
+    onChainTool: (WritingToolType, Boolean) -> Unit,
     onToggleAutoVerify: (Boolean) -> Unit,
     onToggleAutoDeepPolish: (Boolean) -> Unit,
     onRefineDeeper: () -> Unit,
@@ -658,6 +659,60 @@ fun WritingWorkspaceScreen(
                                 }
                             }
                         }
+
+                        // One-Tap Workflow: Humanize, Paraphrase, Check Grammar, Academic Improve, Summarize analyzed draft
+                        Surface(
+                            color = BrandBlue.copy(alpha = 0.06f),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, BrandBlue.copy(alpha = 0.2f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Next Step — Transform This Draft",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = BrandBlue,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Button(
+                                    onClick = { onChainTool(WritingToolType.HUMANIZER, false) },
+                                    enabled = !state.isProcessing,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = BrandBlue, contentColor = PureWhite),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("analyzer_chain_humanize_button")
+                                ) {
+                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Humanize This Text Now")
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(
+                                        WritingToolType.PARAPHRASER to "Paraphrase",
+                                        WritingToolType.GRAMMAR to "Grammar Check",
+                                        WritingToolType.ACADEMIC to "Academic Improve",
+                                        WritingToolType.SUMMARIZER to "Summarize"
+                                    ).forEach { (tool, label) ->
+                                        OutlinedButton(
+                                            onClick = { onChainTool(tool, false) },
+                                            enabled = !state.isProcessing,
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier.testTag("analyzer_chain_${tool.name.lowercase()}")
+                                        ) {
+                                            Text(label)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -788,11 +843,56 @@ fun WritingWorkspaceScreen(
             }
             if (state.selectedTool != WritingToolType.ANALYZER) {
                 item {
-                    TextButton(
-                        onClick = { onUpdateInputText(state.outputText) },
-                        modifier = Modifier.fillMaxWidth()
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, BrandBlue.copy(alpha = 0.24f))
                     ) {
-                        Text("Load Improved Output Back Into Editor")
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Continue Working With This Output",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = BrandBlue
+                            )
+                            Text(
+                                text = "Send this improved output directly into any tool below in one tap:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    WritingToolType.HUMANIZER to "Humanize Output",
+                                    WritingToolType.PARAPHRASER to "Paraphrase Output",
+                                    WritingToolType.GRAMMAR to "Grammar Check",
+                                    WritingToolType.ACADEMIC to "Academic Improve",
+                                    WritingToolType.SUMMARIZER to "Summarize Output",
+                                    WritingToolType.ANALYZER to "Check AI Score"
+                                ).forEach { (tool, label) ->
+                                    OutlinedButton(
+                                        onClick = { onChainTool(tool, true) },
+                                        enabled = !state.isProcessing,
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.testTag("output_chain_${tool.name.lowercase()}")
+                                    ) {
+                                        Text(label)
+                                    }
+                                }
+                            }
+                            TextButton(
+                                onClick = { onUpdateInputText(state.outputText) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Load Improved Output Into Editor Without Running")
+                            }
+                        }
                     }
                 }
             }

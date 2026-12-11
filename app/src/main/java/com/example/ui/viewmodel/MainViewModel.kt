@@ -260,6 +260,37 @@ class MainViewModel(
         _workspace.update { it.copy(selectedStyle = style, errorMessage = null) }
     }
 
+    fun chainToTool(targetTool: WritingToolType, useOutputAsInput: Boolean) {
+        val current = _workspace.value
+        val nextInput = if (useOutputAsInput &&
+            current.outputText.isNotBlank() &&
+            current.selectedTool != WritingToolType.ANALYZER
+        ) {
+            current.outputText.trim()
+        } else {
+            current.inputText.trim()
+        }
+        if (nextInput.isBlank()) return
+
+        _workspace.update { state ->
+            val updatedUndo = if (state.inputText != nextInput && state.inputText.isNotBlank()) {
+                (state.undoStack + state.inputText).takeLast(30)
+            } else {
+                state.undoStack
+            }
+            state.copy(
+                inputText = nextInput,
+                undoStack = updatedUndo,
+                redoStack = emptyList(),
+                selectedTool = targetTool,
+                selectedStyle = targetTool.styleOptions.first(),
+                errorMessage = null,
+                statusMessage = null
+            )
+        }
+        runActiveTool()
+    }
+
     fun toggleAutoVerifyNaturalness(enabled: Boolean) {
         _workspace.update { it.copy(autoVerifyNaturalness = enabled) }
     }
@@ -611,16 +642,8 @@ class MainViewModel(
                         confidenceExp = "${report.confidenceLevel}: ${report.uncertaintyExplanation}"
                         passages = report.highlightedPassages.map { "[${it.patternCategory}] ${it.excerpt}" }
                         summarySnippet = report.overallAssessment
-                        finalOutput = buildString {
-                            appendLine("Estimated AI-Pattern Likelihood: ${report.aiLikelihoodScore}% (${report.confidenceLevel} confidence)")
-                            appendLine()
-                            appendLine("Overall Assessment:")
-                            appendLine(report.overallAssessment)
-                            appendLine()
-                            appendLine("Confidence & Uncertainty Note:")
-                            appendLine(report.uncertaintyExplanation)
-                        }.trim()
-                        _workspace.update { it.copy(analysisReport = report, outputText = finalOutput) }
+                        finalOutput = ""
+                        _workspace.update { it.copy(analysisReport = report, outputText = "") }
                     }
 
                     WritingToolType.GRAMMAR -> {

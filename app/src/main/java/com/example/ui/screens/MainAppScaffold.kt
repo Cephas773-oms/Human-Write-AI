@@ -378,6 +378,7 @@ fun AuthenticatedAppShell(
                                 onImportUri = viewModel::importFile,
                                 onExportUri = viewModel::exportDocument,
                                 onRunTool = viewModel::runActiveTool,
+                                onChainTool = viewModel::chainToTool,
                                 onToggleAutoVerify = viewModel::toggleAutoVerifyNaturalness,
                                 onToggleAutoDeepPolish = viewModel::toggleAutoDeepPolish,
                                 onRefineDeeper = viewModel::refineOutputDeeper,
