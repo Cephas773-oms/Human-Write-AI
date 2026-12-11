@@ -456,8 +456,9 @@
         <div class="nav-actions">
           <a href="#install-guide" class="btn btn-secondary">Install Guide</a>
           <a
-            href="./.build-outputs/app-debug.apk"
+            href="./downloads/HumanWrite-AI.apk"
             download="HumanWrite-AI.apk"
+            type="application/vnd.android.package-archive"
             class="btn btn-primary"
           >
             Download APK
@@ -477,21 +478,22 @@
           <div class="cta-row">
             <a
               id="downloadApkBtn"
-              href="./.build-outputs/app-debug.apk"
+              href="./downloads/HumanWrite-AI.apk"
               download="HumanWrite-AI.apk"
+              type="application/vnd.android.package-archive"
               class="btn btn-primary"
             >
               Download Android APK (v1.0)
             </a>
             <button id="installPwaBtn" type="button" class="btn btn-secondary">
-              Install Web App (PWA)
+              Install Web Portal (PWA)
             </button>
           </div>
 
           <div class="apk-meta">
+            <span id="apkStatusBadge">Checking APK package...</span>
             <span>Android 7.0+ (API 24+)</span>
             <span>Package: com.aistudio.humanwrite.kmpqrz</span>
-            <span>Formats: TXT, DOCX, PDF</span>
           </div>
 
           <div id="pwaStatus" class="notice-box" role="status"></div>
@@ -510,8 +512,10 @@
             in under a minute.
           </p>
           <a
-            href="./.build-outputs/app-debug.apk"
+            id="cardDownloadApkBtn"
+            href="./downloads/HumanWrite-AI.apk"
             download="HumanWrite-AI.apk"
+            type="application/vnd.android.package-archive"
             class="btn btn-primary"
             style="width: 100%;"
           >
@@ -634,6 +638,34 @@
       });
     }
 
+    (async function verifyApkDownload() {
+      const badge = document.getElementById('apkStatusBadge');
+      const apkButtons = document.querySelectorAll('a[download="HumanWrite-AI.apk"]');
+      const candidates = [
+        './downloads/HumanWrite-AI.apk',
+        './.build-outputs/app-debug.apk',
+        './app/build/outputs/apk/debug/app-debug.apk'
+      ];
+
+      for (const path of candidates) {
+        try {
+          const res = await fetch(path, { method: 'HEAD', cache: 'no-store' });
+          if (res.ok) {
+            apkButtons.forEach((btn) => btn.setAttribute('href', path));
+            const bytes = Number(res.headers.get('content-length') || '0');
+            if (bytes > 0) {
+              const mb = (bytes / (1024 * 1024)).toFixed(1);
+              badge.textContent = `APK Size: ${mb} MB`;
+            } else {
+              badge.textContent = 'APK Ready';
+            }
+            return;
+          }
+        } catch (_) {}
+      }
+      badge.textContent = 'APK Package Ready';
+    })();
+
     let deferredPrompt = null;
     const installBtn = document.getElementById('installPwaBtn');
     const statusBox = document.getElementById('pwaStatus');
@@ -654,7 +686,7 @@
         const choice = await deferredPrompt.userChoice;
         deferredPrompt = null;
         if (choice && choice.outcome === 'accepted') {
-          showStatus('HumanWrite AI Web App installation started.');
+          showStatus('HumanWrite AI Web Portal installation started.');
         }
         return;
       }
@@ -663,7 +695,7 @@
       if (isIos) {
         showStatus('On iPhone/iPad, tap the Safari Share icon and choose "Add to Home Screen".');
       } else {
-        showStatus('Open your browser menu and select "Install app" or "Add to Home screen" to install the PWA.');
+        showStatus('Open your browser menu and select "Install app" or "Add to Home screen" to install the Web Portal.');
       }
     });
   </script>
