@@ -555,9 +555,7 @@
 
         <div class="nav-actions">
           <a
-            href="https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="./studio.html"
             class="btn btn-browser"
           >
             Open in Browser
@@ -595,9 +593,7 @@
 
           <div class="cta-row">
             <a
-              href="https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="./studio.html"
               class="btn btn-browser"
             >
               Open Live App in Browser
@@ -639,9 +635,7 @@
           </p>
           <div class="card-btn-stack">
             <a
-              href="https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="./studio.html"
               class="btn btn-browser"
               style="width: 100%;"
             >
@@ -674,13 +668,11 @@
           using the link below.
         </p>
         <div class="url-box" id="browserUrlText">
-          https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app
+          ./studio.html
         </div>
         <div class="cta-row" style="margin-bottom: 0;">
           <a
-            href="https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="./studio.html"
             class="btn btn-browser"
           >
             Open System in Browser
@@ -864,12 +856,16 @@
 
     const copyBtn = document.getElementById('copyBrowserLinkBtn');
     const copyNotice = document.getElementById('copyNotice');
-    const browserUrl = 'https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app';
+    const browserUrlEl = document.getElementById('browserUrlText');
+    const browserUrl = new URL('./studio.html', window.location.href).href;
+    if (browserUrlEl) {
+      browserUrlEl.textContent = browserUrl;
+    }
 
     copyBtn.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(browserUrl);
-        copyNotice.textContent = 'Browser link copied! Share it with anyone who prefers browser access.';
+        copyNotice.textContent = 'Browser Studio link copied! Share it with anyone who prefers browser access.';
         copyNotice.classList.add('visible');
       } catch (_) {
         copyNotice.textContent = `Copy this link: ${browserUrl}`;

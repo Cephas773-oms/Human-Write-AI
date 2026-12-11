@@ -42,6 +42,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,7 +55,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,10 +66,11 @@ import com.example.data.model.UserAccount
 import com.example.data.model.UserProfile
 import com.example.data.model.WritingHistory
 import com.example.data.model.WritingToolType
+import com.example.ui.components.BrowserAccessDialog
 import com.example.ui.components.StatMetricCard
 import com.example.ui.components.SubscriptionBadge
+import com.example.ui.components.WebPortalPrefs
 import com.example.ui.components.formatTimestamp
-import com.example.ui.components.shareWebAccessUrl
 import com.example.ui.components.toolAccentColor
 import com.example.ui.components.toolIcon
 import com.example.ui.theme.BrandBlue
@@ -93,7 +97,8 @@ fun StudentDashboardScreen(
     onOpenPlans: () -> Unit
 ) {
     val context = LocalContext.current
-    val webAccessUrl = stringResource(R.string.web_access_url)
+    var webAccessUrl by remember { mutableStateOf(WebPortalPrefs.getSavedUrl(context)) }
+    var showBrowserDialog by remember { mutableStateOf(false) }
     val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val dailyUsed = if (userProfile?.lastUsageDate == todayKey) userProfile.dailyWordsUsed else 0L
     val dailyLimit = subscription?.dailyWordLimit ?: systemSettings.freeDailyWordLimit
@@ -226,7 +231,7 @@ fun StudentDashboardScreen(
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
                         OutlinedButton(
-                            onClick = { shareWebAccessUrl(context, webAccessUrl) },
+                            onClick = { showBrowserDialog = true },
                             border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.3f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
                             shape = RoundedCornerShape(12.dp),
@@ -498,6 +503,15 @@ fun StudentDashboardScreen(
                 }
             }
         }
+    }
+
+    if (showBrowserDialog) {
+        BrowserAccessDialog(
+            currentUrl = webAccessUrl,
+            onDismiss = { showBrowserDialog = false },
+            onUrlSaved = { saved -> webAccessUrl = saved },
+            onNotify = { _ -> }
+        )
     }
 }
 

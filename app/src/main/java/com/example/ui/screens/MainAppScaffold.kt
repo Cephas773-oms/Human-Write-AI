@@ -16,22 +16,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,13 +37,11 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -82,9 +75,8 @@ import com.example.R
 import com.example.data.model.UiState
 import com.example.ui.auth.OnboardingRegistrationScreen
 import com.example.ui.auth.signOut
-import com.example.ui.components.copyWebAccessUrl
-import com.example.ui.components.openWebAccessUrl
-import com.example.ui.components.shareWebAccessUrl
+import com.example.ui.components.BrowserAccessDialog
+import com.example.ui.components.WebPortalPrefs
 import com.example.ui.theme.BrandBlue
 import com.example.ui.theme.BrandBlueLight
 import com.example.ui.theme.DeepNavy
@@ -137,7 +129,7 @@ fun AuthenticatedAppShell(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var showBrowserLinkDialog by remember { mutableStateOf(false) }
-    val webAccessUrl = stringResource(R.string.web_access_url)
+    var webAccessUrl by remember { mutableStateOf(WebPortalPrefs.getSavedUrl(context)) }
 
     LaunchedEffect(bannerMessage) {
         val msg = bannerMessage
@@ -439,80 +431,11 @@ fun AuthenticatedAppShell(
     }
 
     if (showBrowserLinkDialog) {
-        AlertDialog(
-            onDismissRequest = { showBrowserLinkDialog = false },
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Filled.Language, contentDescription = null, tint = BrandBlue)
-                    Text("Browser Access Link")
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Anyone who prefers using HumanWrite AI in a browser instead of downloading the APK can open this link directly:",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = webAccessUrl,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrandBlue,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                copyWebAccessUrl(context, webAccessUrl)
-                                showBrowserLinkDialog = false
-                                scope.launch { snackbarHostState.showSnackbar("Browser link copied.") }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                            Text("Copy")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                showBrowserLinkDialog = false
-                                shareWebAccessUrl(context, webAccessUrl)
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                            Text("Share")
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    showBrowserLinkDialog = false
-                    openWebAccessUrl(context, webAccessUrl)
-                }) {
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                    Text("Open in Browser")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showBrowserLinkDialog = false }) {
-                    Text("Close")
-                }
-            }
+        BrowserAccessDialog(
+            currentUrl = webAccessUrl,
+            onDismiss = { showBrowserLinkDialog = false },
+            onUrlSaved = { saved -> webAccessUrl = saved },
+            onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
         )
     }
 }

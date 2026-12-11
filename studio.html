@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B1437" />
+  <meta name="description" content="HumanWrite AI Browser Web Studio — Humanize drafts, inspect AI-pattern signals, paraphrase, check grammar, and export polished academic writing directly in your browser." />
+  <title>HumanWrite AI — Browser Writing Studio</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
+  <link rel="apple-touch-icon" href="./app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
+  <style>
+    :root {
+      --navy-950: #060b1f;
+      --navy-900: #0b1437;
+      --navy-800: #172554;
+      --indigo-900: #1e1b4b;
+      --blue-600: #2563eb;
+      --blue-500: #3b82f6;
+      --blue-50: #eff6ff;
+      --purple-600: #7c3aed;
+      --purple-50: #f5f3ff;
+      --teal-600: #0d9488;
+      --emerald-600: #059669;
+      --emerald-50: #ecfdf5;
+      --amber-600: #d97706;
+      --amber-50: #fffbeb;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-500: #64748b;
+      --slate-200: #e2e8f0;
+      --bg-light: #f1f5f9;
+      --white: #ffffff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg-light);
+      color: var(--slate-900);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.55;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 18px;
+    }
+
+    /* Header */
+    .studio-header {
+      background:
+        radial-gradient(circle at 88% 15%, rgba(124, 58, 237, 0.36), transparent 40%),
+        radial-gradient(circle at 12% 85%, rgba(37, 99, 235, 0.32), transparent 45%),
+        linear-gradient(155deg, var(--navy-950) 0%, var(--indigo-900) 52%, var(--navy-800) 100%);
+      color: var(--white);
+      padding: 16px 0 26px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--white);
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--white);
+      padding: 2px;
+      object-fit: contain;
+    }
+
+    .brand-title { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub {
+      display: block;
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #93c5fd;
+      font-weight: 700;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.58; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue-600), var(--purple-600));
+      color: var(--white);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 26px rgba(124, 58, 237, 0.4);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--white);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.18); }
+
+    .btn-outline {
+      background: var(--white);
+      color: var(--slate-900);
+      border: 1px solid var(--slate-200);
+    }
+    .btn-outline:hover:not(:disabled) { border-color: var(--blue-500); background: #f8faff; }
+
+    .btn-soft {
+      background: var(--blue-50);
+      color: var(--blue-600);
+      border: 1px solid #bfdbfe;
+    }
+
+    .hero-strip {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .hero-strip h1 {
+      font-size: clamp(1.45rem, 2.8vw, 2rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .hero-strip p {
+      color: #cbd5e1;
+      font-size: 0.94rem;
+      max-width: 62ch;
+    }
+
+    .engine-pill-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(110, 231, 183, 0.35);
+    }
+
+    .status-pill.warn {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fde68a;
+      border-color: rgba(253, 230, 138, 0.35);
+    }
+
+    /* Main Workspace */
+    main {
+      flex: 1;
+      padding: 24px 0 48px;
+    }
+
+    .tool-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+      scrollbar-width: thin;
+    }
+
+    .tool-tab {
+      white-space: nowrap;
+      padding: 10px 16px;
+      border-radius: 13px;
+      border: 1px solid var(--slate-200);
+      background: var(--white);
+      color: var(--slate-700);
+      font-weight: 700;
+      font-size: 0.87rem;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .tool-tab.active {
+      background: linear-gradient(135deg, var(--blue-600), var(--purple-600));
+      color: var(--white);
+      border-color: transparent;
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.25);
+    }
+
+    .panel {
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+      margin-bottom: 20px;
+    }
+
+    .panel-accent {
+      height: 4px;
+      background: linear-gradient(90deg, var(--blue-600), var(--purple-600), var(--teal-600));
+    }
+
+    .panel-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Key connection bar */
+    .key-bar {
+      background: linear-gradient(135deg, #f8fafc, #eff6ff);
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .key-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1;
+      justify-content: flex-end;
+    }
+
+    .input-field {
+      border: 1px solid #cbd5e1;
+      border-radius: 11px;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      background: var(--white);
+      color: var(--slate-900);
+      outline: none;
+    }
+    .input-field:focus {
+      border-color: var(--blue-600);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    .style-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--slate-200);
+      background: #f8fafc;
+      color: var(--slate-700);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--blue-50);
+      color: var(--blue-600);
+      border-color: #93c5fd;
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .editor-textarea {
+      width: 100%;
+      min-height: 210px;
+      resize: vertical;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 15px;
+      font-family: inherit;
+      font-size: 0.96rem;
+      line-height: 1.65;
+      color: var(--slate-900);
+      background: #fcfdff;
+      outline: none;
+    }
+    .editor-textarea:focus {
+      border-color: var(--blue-600);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+      background: var(--white);
+    }
+
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.83rem;
+      color: var(--slate-500);
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--slate-700);
+      cursor: pointer;
+    }
+
+    .notice {
+      display: none;
+      padding: 12px 15px;
+      border-radius: 13px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .notice.visible { display: block; }
+    .notice.info { background: var(--blue-50); color: var(--blue-600); border: 1px solid #bfdbfe; }
+    .notice.success { background: var(--emerald-50); color: var(--emerald-600); border: 1px solid #a7f3d0; }
+    .notice.error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    /* Telemetry & Results */
+    .metrics-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 15px;
+      border-radius: 15px;
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+    .badge-green { background: var(--emerald-50); color: var(--emerald-600); }
+    .badge-amber { background: var(--amber-50); color: var(--amber-600); }
+    .badge-purple { background: var(--purple-50); color: var(--purple-600); }
+    .badge-blue { background: var(--blue-50); color: var(--blue-600); }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 760px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+
+    .pane {
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid var(--slate-200);
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pane.improved {
+      background: #f5f8ff;
+      border-color: #bfdbfe;
+    }
+    .pane-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--slate-700);
+    }
+    .pane.improved .pane-head { color: var(--blue-600); }
+    .pane-body {
+      white-space: pre-wrap;
+      font-size: 0.94rem;
+      line-height: 1.66;
+      color: var(--slate-900);
+    }
+
+    mark.signal-hit {
+      background: #ede9fe;
+      color: #5b21b6;
+      padding: 1px 4px;
+      border-radius: 5px;
+      font-weight: 600;
+    }
+
+    .signal-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .signal-item {
+      padding: 11px 14px;
+      border-radius: 13px;
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      font-size: 0.88rem;
+    }
+
+    footer {
+      background: linear-gradient(180deg, var(--navy-900), var(--navy-950));
+      color: #cbd5e1;
+      padding: 20px 18px;
+      text-align: center;
+      font-size: 0.88rem;
+    }
+    .credit { color: var(--white); font-weight: 700; margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <header class="studio-header">
+    <div class="container">
+      <div class="topbar">
+        <a class="brand" href="./index.html">
+          <img
+            src="./public/assets/aistudio/file_00000000881c81f4b396c7451f1e7511_dd62bdad.png"
+            alt="HumanWrite AI Logo"
+            class="brand-logo"
+          />
+          <div>
+            <span class="brand-title">HumanWrite AI</span>
+            <span class="brand-sub">Browser Writing Studio</span>
+          </div>
+        </a>
+
+        <div class="header-actions">
+          <a href="./index.html" class="btn btn-ghost">Portal Home</a>
+          <button id="copyStudioLinkBtn" type="button" class="btn btn-ghost">Copy Browser Link</button>
+          <a
+            href="./downloads/HumanWrite-AI.apk"
+            download="HumanWrite-AI.apk"
+            type="application/vnd.android.package-archive"
+            class="btn btn-primary"
+          >
+            Download APK
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-strip">
+        <div>
+          <h1>Academic Writing Studio — Live in Browser</h1>
+          <p>
+            Inspect AI-pattern signals immediately in your browser with zero download, or connect
+            your own session Gemini key for full Deep Natural humanizing, paraphrasing, grammar
+            editing, and scholarly refinement.
+          </p>
+        </div>
+        <div class="engine-pill-row">
+          <span class="status-pill">Stylometric AI Check: Ready</span>
+          <span id="geminiStatusPill" class="status-pill warn">Rewrite AI: Connect Key or Use APK</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="studioToast" class="notice info" style="margin-bottom: 14px;" role="status"></div>
+
+    <div class="tool-tabs" role="tablist" aria-label="Writing Tools">
+      <button class="tool-tab active" data-tool="HUMANIZER" type="button">AI Humanizer</button>
+      <button class="tool-tab" data-tool="ANALYZER" type="button">AI Content Analyzer</button>
+      <button class="tool-tab" data-tool="PARAPHRASER" type="button">Paraphrasing Tool</button>
+      <button class="tool-tab" data-tool="GRAMMAR" type="button">Grammar Checker</button>
+      <button class="tool-tab" data-tool="ACADEMIC" type="button">Academic Improver</button>
+      <button class="tool-tab" data-tool="SUMMARIZER" type="button">Summarizer</button>
+    </div>
+
+    <section class="panel">
+      <div class="panel-accent"></div>
+      <div class="panel-body">
+        <div class="key-bar">
+          <div>
+            <strong style="font-size: 0.92rem; color: var(--navy-900);">Browser AI Connection (Optional for Rewriting)</strong>
+            <div style="font-size: 0.8rem; color: var(--slate-500);">
+              Stored in this browser tab's <code>sessionStorage</code> only — never saved to any server. Android APK includes built-in AI without entering a key.
+            </div>
+          </div>
+          <div class="key-form">
+            <input
+              id="geminiKeyInput"
+              type="password"
+              class="input-field"
+              placeholder="Paste Gemini API key (AIza...)"
+              autocomplete="off"
+              style="min-width: 230px;"
+            />
+            <button id="saveKeyBtn" type="button" class="btn btn-soft">Connect Session</button>
+            <button id="clearKeyBtn" type="button" class="btn btn-outline" style="display: none;">Disconnect</button>
+          </div>
+        </div>
+
+        <div class="style-row">
+          <div>
+            <div style="font-size: 0.78rem; font-weight: 800; color: var(--slate-500); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">
+              Mode / Tone
+            </div>
+            <div id="styleChips" class="chips"></div>
+          </div>
+
+          <div class="header-actions">
+            <label class="btn btn-outline" style="margin: 0;">
+              Import .TXT
+              <input id="txtFileInput" type="file" accept=".txt,text/plain" style="display: none;" />
+            </label>
+            <button id="clearDraftBtn" type="button" class="btn btn-outline">Clear</button>
+          </div>
+        </div>
+
+        <div>
+          <input
+            id="docTitleInput"
+            type="text"
+            class="input-field"
+            placeholder="Document title (optional)"
+            style="width: 100%; margin-bottom: 10px;"
+          />
+          <textarea
+            id="sourceTextarea"
+            class="editor-textarea"
+            placeholder="Paste your academic paragraph, essay, or AI-assisted draft here..."
+          ></textarea>
+        </div>
+
+        <div class="stats-bar">
+          <span id="wordStatsLabel">0 words • 0 characters • 0 sentences</span>
+          <label id="deepPolishLabel" class="toggle-label">
+            <input id="autoDeepPolishCheckbox" type="checkbox" checked />
+            Auto 2-Pass Deep Polish (targets 0% residual AI signals)
+          </label>
+        </div>
+
+        <div class="toolbar-row">
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button id="runToolBtn" type="button" class="btn btn-primary">Run AI Humanizer</button>
+            <button id="quickCheckBtn" type="button" class="btn btn-outline">Run Instant AI Pattern Check</button>
+          </div>
+          <span id="toolDescHint" style="font-size: 0.83rem; color: var(--slate-500);"></span>
+        </div>
+
+        <div id="workspaceFeedback" class="notice" role="status"></div>
+      </div>
+    </section>
+
+    <section id="resultSection" class="panel" style="display: none;">
+      <div class="panel-accent"></div>
+      <div class="panel-body">
+        <div class="toolbar-row">
+          <h2 id="resultHeading" style="font-size: 1.15rem; font-weight: 800; color: var(--navy-900);">Results</h2>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button id="refineDeeperBtn" type="button" class="btn btn-soft" style="display: none;">Refine Deeper</button>
+            <button id="copyOutputBtn" type="button" class="btn btn-outline">Copy Output</button>
+            <button id="downloadTxtBtn" type="button" class="btn btn-outline">Download .TXT</button>
+          </div>
+        </div>
+
+        <div id="telemetryStrip" class="metrics-strip"></div>
+
+        <div id="compareContainer" class="compare-grid" style="display: none;">
+          <div class="pane">
+            <div class="pane-head">
+              <span>Original Draft</span>
+              <span id="beforeWordCount">0 words</span>
+            </div>
+            <div id="beforePaneBody" class="pane-body"></div>
+          </div>
+          <div class="pane improved">
+            <div class="pane-head">
+              <span>Improved Version</span>
+              <span id="afterWordCount">0 words</span>
+            </div>
+            <div id="afterPaneBody" class="pane-body"></div>
+          </div>
+        </div>
+
+        <div id="analyzerContainer" style="display: none; flex-direction: column; gap: 12px;">
+          <div class="pane">
+            <div class="pane-head">
+              <span>Highlighted AI-Pattern Signals</span>
+              <span id="burstinessLabel"></span>
+            </div>
+            <div id="highlightedBody" class="pane-body"></div>
+          </div>
+          <div id="analyzerUncertainty" style="font-size: 0.83rem; color: var(--slate-700);"></div>
+          <div id="signalsContainer" class="signal-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>HumanWrite AI — Academic Writing Platform</div>
+    <div class="credit">Designed by Petrus Petros Cephas</div>
+  </footer>
+
+  <script>
+    const TOOLS = {
+      HUMANIZER: {
+        label: 'AI Humanizer',
+        cta: 'Run AI Humanizer',
+        hint: 'Rebuilds cadence, eliminates AI clichés, and preserves citations & technical terms.',
+        styles: ['Deep Natural', 'Academic Human', 'Formal', 'Simple', 'Conversational']
+      },
+      ANALYZER: {
+        label: 'AI Content Analyzer',
+        cta: 'Run AI Content Analyzer',
+        hint: 'Works immediately in your browser — inspects sentence burstiness, clichés, and transition patterns.',
+        styles: ['General Academic', 'Strict Forensic', 'ESL Friendly']
+      },
+      PARAPHRASER: {
+        label: 'Paraphrasing Tool',
+        cta: 'Run Paraphrasing Tool',
+        hint: 'Deeply restructures clauses and wording while keeping meaning, numbers, and citations accurate.',
+        styles: ['Deep Rewrite', 'Fluency', 'Academic', 'Standard', 'Concise', 'Expand']
+      },
+      GRAMMAR: {
+        label: 'Grammar Checker',
+        cta: 'Run Grammar Checker',
+        hint: 'Fixes spelling, punctuation, grammar, and awkward construction with clear change notes.',
+        styles: ['Academic Standard', 'US English', 'UK English']
+      },
+      ACADEMIC: {
+        label: 'Academic Improver',
+        cta: 'Run Academic Improver',
+        hint: 'Elevates scholarly tone, flow, and coherence without altering or inventing citations.',
+        styles: ['Scholarly Tone', 'Flow & Transitions', 'Clarity & Conciseness']
+      },
+      SUMMARIZER: {
+        label: 'Summarizer',
+        cta: 'Run Summarizer',
+        hint: 'Condenses key thesis, methodology, and evidence at your chosen length.',
+        styles: ['Short', 'Medium', 'Detailed']
+      }
+    };
+
+    const AI_CLICHES = [
+      'delve', 'tapestry', 'multifaceted', 'testament', 'pivotal', 'underscore',
+      'paramount', 'foster', 'navigate', 'landscape', 'realm', 'myriad',
+      'embark', 'symphony', 'spearhead', 'utilize', 'leverage',
+      'plays a crucial role', 'it is worth noting', 'it is important to note',
+      'moreover', 'furthermore', 'additionally', 'in conclusion',
+      'in summary', 'serves as a', 'a wide array of', 'ever-evolving'
+    ];
+
+    const state = {
+      activeTool: 'HUMANIZER',
+      activeStyle: 'Deep Natural',
+      outputText: '',
+      isRunning: false,
+      lastBeforeMetrics: null,
+      lastAfterMetrics: null
+    };
+
+    const sessionKeyName = 'hw_session_gemini_key';
+
+    // DOM elements
+    const tabs = document.querySelectorAll('.tool-tab');
+    const styleChipsEl = document.getElementById('styleChips');
+    const docTitleEl = document.getElementById('docTitleInput');
+    const sourceEl = document.getElementById('sourceTextarea');
+    const wordStatsEl = document.getElementById('wordStatsLabel');
+    const deepPolishLabelEl = document.getElementById('deepPolishLabel');
+    const autoDeepPolishEl = document.getElementById('autoDeepPolishCheckbox');
+    const runToolBtn = document.getElementById('runToolBtn');
+    const quickCheckBtn = document.getElementById('quickCheckBtn');
+    const toolDescHint = document.getElementById('toolDescHint');
+    const feedbackEl = document.getElementById('workspaceFeedback');
+    const toastEl = document.getElementById('studioToast');
+    const geminiKeyInput = document.getElementById('geminiKeyInput');
+    const saveKeyBtn = document.getElementById('saveKeyBtn');
+    const clearKeyBtn = document.getElementById('clearKeyBtn');
+    const geminiStatusPill = document.getElementById('geminiStatusPill');
+    const resultSection = document.getElementById('resultSection');
+    const resultHeading = document.getElementById('resultHeading');
+    const telemetryStrip = document.getElementById('telemetryStrip');
+    const compareContainer = document.getElementById('compareContainer');
+    const analyzerContainer = document.getElementById('analyzerContainer');
+    const beforePaneBody = document.getElementById('beforePaneBody');
+    const afterPaneBody = document.getElementById('afterPaneBody');
+    const beforeWordCount = document.getElementById('beforeWordCount');
+    const afterWordCount = document.getElementById('afterWordCount');
+    const highlightedBody = document.getElementById('highlightedBody');
+    const burstinessLabel = document.getElementById('burstinessLabel');
+    const analyzerUncertainty = document.getElementById('analyzerUncertainty');
+    const signalsContainer = document.getElementById('signalsContainer');
+    const refineDeeperBtn = document.getElementById('refineDeeperBtn');
+
+    function showToast(msg, type = 'info') {
+      toastEl.textContent = msg;
+      toastEl.className = `notice visible ${type}`;
+      setTimeout(() => { toastEl.classList.remove('visible'); }, 4500);
+    }
+
+    function showFeedback(msg, type = 'info') {
+      if (!msg) {
+        feedbackEl.className = 'notice';
+        feedbackEl.textContent = '';
+        return;
+      }
+      feedbackEl.textContent = msg;
+      feedbackEl.className = `notice visible ${type}`;
+    }
+
+    function getSessionKey() {
+      return (sessionStorage.getItem(sessionKeyName) || '').trim();
+    }
+
+    function refreshKeyUi() {
+      const key = getSessionKey();
+      if (key) {
+        geminiStatusPill.textContent = 'Rewrite AI: Session Connected';
+        geminiStatusPill.className = 'status-pill';
+        geminiKeyInput.value = '••••••••••••••••';
+        geminiKeyInput.disabled = true;
+        saveKeyBtn.style.display = 'none';
+        clearKeyBtn.style.display = 'inline-flex';
+      } else {
+        geminiStatusPill.textContent = 'Rewrite AI: Connect Key or Use APK';
+        geminiStatusPill.className = 'status-pill warn';
+        geminiKeyInput.value = '';
+        geminiKeyInput.disabled = false;
+        saveKeyBtn.style.display = 'inline-flex';
+        clearKeyBtn.style.display = 'none';
+      }
+    }
+
+    saveKeyBtn.addEventListener('click', () => {
+      const val = geminiKeyInput.value.trim();
+      if (val.length < 15) {
+        showFeedback('Please enter a valid Gemini API key, or use the Instant AI Pattern Check / Android APK.', 'error');
+        return;
+      }
+      sessionStorage.setItem(sessionKeyName, val);
+      showFeedback('');
+      refreshKeyUi();
+      showToast('Session Gemini key connected for this browser tab.', 'success');
+    });
+
+    clearKeyBtn.addEventListener('click', () => {
+      sessionStorage.removeItem(sessionKeyName);
+      refreshKeyUi();
+      showToast('Session key removed from this browser tab.', 'info');
+    });
+
+    function countWords(text) {
+      return text.trim().split(/\s+/).filter(Boolean).length;
+    }
+
+    function splitSentences(text) {
+      return text
+        .split(/(?<=[.!?])\s+|\n+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+    }
+
+    function updateWordStats() {
+      const val = sourceEl.value;
+      const words = countWords(val);
+      const sentences = splitSentences(val).length;
+      wordStatsEl.textContent = `${words} words • ${val.length} characters • ${sentences} sentences`;
+    }
+
+    function renderStyleChips() {
+      const cfg = TOOLS[state.activeTool];
+      if (!cfg.styles.includes(state.activeStyle)) {
+        state.activeStyle = cfg.styles[0];
+      }
+      styleChipsEl.textContent = '';
+      cfg.styles.forEach((style) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip' + (style === state.activeStyle ? ' active' : '');
+        btn.textContent = style;
+        btn.addEventListener('click', () => {
+          state.activeStyle = style;
+          renderStyleChips();
+        });
+        styleChipsEl.appendChild(btn);
+      });
+      runToolBtn.textContent = cfg.cta;
+      toolDescHint.textContent = cfg.hint;
+      deepPolishLabelEl.style.display =
+        (state.activeTool === 'HUMANIZER' || state.activeTool === 'PARAPHRASER') ? 'inline-flex' : 'none';
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        tabs.forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        state.activeTool = tab.dataset.tool;
+        showFeedback('');
+        renderStyleChips();
+      });
+    });
+
+    sourceEl.addEventListener('input', updateWordStats);
+
+    document.getElementById('clearDraftBtn').addEventListener('click', () => {
+      sourceEl.value = '';
+      docTitleEl.value = '';
+      resultSection.style.display = 'none';
+      showFeedback('');
+      updateWordStats();
+    });
+
+    document.getElementById('txtFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      docTitleEl.value = file.name.replace(/\.[^.]+$/, '');
+      sourceEl.value = text;
+      updateWordStats();
+      showToast(`Imported ${file.name}`, 'success');
+      e.target.value = '';
+    });
+
+    document.getElementById('copyStudioLinkBtn').addEventListener('click', async () => {
+      const url = window.location.href.split('#')[0];
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Studio browser link copied!', 'success');
+      } catch (_) {
+        showToast(`Copy link: ${url}`, 'info');
+      }
+    });
+
+    // Deterministic Stylometric & AI-Pattern Analyzer (Works 100% offline/no-key)
+    function analyzeStylometry(text) {
+      const sentences = splitSentences(text);
+      const lengths = sentences.map((s) => countWords(s)).filter((n) => n > 0);
+      const avg = lengths.length ? lengths.reduce((a, b) => a + b, 0) / lengths.length : 0;
+      const variance = lengths.length
+        ? lengths.reduce((sum, n) => sum + Math.pow(n - avg, 2), 0) / lengths.length
+        : 0;
+      const stdDev = Math.sqrt(variance);
+
+      const lower = text.toLowerCase();
+      const matchedCliches = [];
+      const highlights = [];
+
+      AI_CLICHES.forEach((phrase) => {
+        const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+        let match;
+        let count = 0;
+        while ((match = re.exec(text)) !== null) {
+          count++;
+          if (highlights.length < 10) {
+            highlights.push({
+              excerpt: match[0],
+              category: 'AI Cliché / Formulaic Transition',
+              reason: `Formulaic marker "${match[0]}" frequently appears in unedited LLM drafts.`
+            });
+          }
+        }
+        if (count > 0) matchedCliches.push(`${phrase} (${count}x)`);
+      });
+
+      // Check uniform sentence cadence & repetitive openers
+      const openers = {};
+      let repeatedOpeners = 0;
+      sentences.forEach((s) => {
+        const firstWord = (s.toLowerCase().match(/^[a-z]+/) || [''])[0];
+        if (firstWord) {
+          openers[firstWord] = (openers[firstWord] || 0) + 1;
+          if (openers[firstWord] >= 3 && highlights.length < 10) {
+            repeatedOpeners++;
+            highlights.push({
+              excerpt: s.slice(0, Math.min(s.length, 65)),
+              category: 'Repetitive Sentence Opener',
+              reason: `Multiple sentences begin with "${firstWord}" (${openers[firstWord]} times).`
+            });
+          }
+        }
+      });
+
+      let score = 18;
+      if (lengths.length >= 3) {
+        if (stdDev < 3.5) score += 28;
+        else if (stdDev < 5.5) score += 16;
+        else if (stdDev > 8.5) score -= 10;
+      }
+      score += Math.min(36, matchedCliches.length * 9);
+      score += Math.min(18, repeatedOpeners * 6);
+      score = Math.max(0, Math.min(98, Math.round(score)));
+
+      const signals = [];
+      if (matchedCliches.length > 0) {
+        signals.push(`AI clichés/transitions: ${matchedCliches.slice(0, 4).join(', ')}`);
+      }
+      if (lengths.length >= 3 && stdDev < 5.5) {
+        signals.push(`Low sentence burstiness (std dev ${stdDev.toFixed(1)} words)`);
+      }
+      if (repeatedOpeners > 0) {
+        signals.push('Repetitive sentence openings detected');
+      }
+
+      const summary = score >= 55
+        ? 'High density of uniform sentence cadence or stereotypical AI transitions detected.'
+        : score >= 25
+          ? 'Moderate structural regularity; varying a few openings or transitions will make prose feel more natural.'
+          : 'Strong natural cadence with varied sentence lengths and minimal AI-marker phrasing.';
+
+      return {
+        score,
+        stdDev,
+        avgSentenceLength: avg,
+        sentenceCount: lengths.length,
+        signals,
+        highlights,
+        summary
+      };
+    }
+
+    function computeWordReshapePercent(orig, next) {
+      const a = new Set(orig.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
+      const b = new Set(next.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
+      if (!a.size || !b.size) return 0;
+      let shared = 0;
+      a.forEach((w) => { if (b.has(w)) shared++; });
+      const overlap = shared / Math.max(a.size, b.size);
+      return Math.max(0, Math.min(100, Math.round((1 - overlap) * 100)));
+    }
+
+    function renderBadge(text, cls) {
+      const span = document.createElement('span');
+      span.className = `badge ${cls}`;
+      span.textContent = text;
+      return span;
+    }
+
+    function renderSafeHighlightedText(container, text, highlights) {
+      container.textContent = '';
+      if (!highlights.length) {
+        container.textContent = text;
+        return;
+      }
+
+      const ranges = [];
+      highlights.forEach((h) => {
+        if (!h.excerpt || h.excerpt.length < 3) return;
+        const idx = text.toLowerCase().indexOf(h.excerpt.toLowerCase());
+        if (idx >= 0) {
+          ranges.push({ start: idx, end: idx + h.excerpt.length });
+        }
+      });
+
+      ranges.sort((a, b) => a.start - b.start);
+      let cursor = 0;
+      ranges.forEach((r) => {
+        if (r.start < cursor) return;
+        if (r.start > cursor) {
+          container.appendChild(document.createTextNode(text.slice(cursor, r.start)));
+        }
+        const mark = document.createElement('mark');
+        mark.className = 'signal-hit';
+        mark.textContent = text.slice(r.start, r.end);
+        container.appendChild(mark);
+        cursor = r.end;
+      });
+      if (cursor < text.length) {
+        container.appendChild(document.createTextNode(text.slice(cursor)));
+      }
+    }
+
+    function renderAnalyzerResult(text) {
+      const metrics = analyzeStylometry(text);
+      state.outputText = '';
+      resultSection.style.display = 'block';
+      resultHeading.textContent = 'AI Content Pattern Report';
+      compareContainer.style.display = 'none';
+      analyzerContainer.style.display = 'flex';
+      refineDeeperBtn.style.display = 'none';
+
+      telemetryStrip.textContent = '';
+      const cls = metrics.score >= 55 ? 'badge-amber' : metrics.score >= 25 ? 'badge-purple' : 'badge-green';
+      telemetryStrip.appendChild(renderBadge(`${metrics.score}% AI-Pattern Signal`, cls));
+      telemetryStrip.appendChild(renderBadge(`Burstiness SD: ${metrics.stdDev.toFixed(1)}`, 'badge-blue'));
+      telemetryStrip.appendChild(renderBadge(`Avg Sentence: ${metrics.avgSentenceLength.toFixed(1)} words`, 'badge-blue'));
+
+      burstinessLabel.textContent = `${metrics.sentenceCount} sentences analyzed`;
+      renderSafeHighlightedText(highlightedBody, text, metrics.highlights);
+      analyzerUncertainty.textContent = `${metrics.summary} Note: Probabilistic linguistic heuristics estimate stylistic patterns only and never prove authorship.`;
+
+      signalsContainer.textContent = '';
+      if (!metrics.highlights.length) {
+        const clean = document.createElement('div');
+        clean.className = 'signal-item';
+        clean.textContent = 'No stereotypical AI cliché markers or repetitive openers found.';
+        signalsContainer.appendChild(clean);
+      } else {
+        metrics.highlights.forEach((h) => {
+          const item = document.createElement('div');
+          item.className = 'signal-item';
+          const title = document.createElement('strong');
+          title.textContent = `${h.category}: "${h.excerpt}" — `;
+          item.appendChild(title);
+          item.appendChild(document.createTextNode(h.reason));
+          signalsContainer.appendChild(item);
+        });
+      }
+      resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderComparisonResult(originalText, improvedText, latencySec) {
+      const before = analyzeStylometry(originalText);
+      const after = analyzeStylometry(improvedText);
+      state.lastBeforeMetrics = before;
+      state.lastAfterMetrics = after;
+      state.outputText = improvedText;
+
+      resultSection.style.display = 'block';
+      resultHeading.textContent = `${TOOLS[state.activeTool].label} — Before & After`;
+      analyzerContainer.style.display = 'none';
+      compareContainer.style.display = 'grid';
+      refineDeeperBtn.style.display =
+        (state.activeTool === 'HUMANIZER' || state.activeTool === 'PARAPHRASER') ? 'inline-flex' : 'none';
+
+      telemetryStrip.textContent = '';
+      telemetryStrip.appendChild(renderBadge(`Before: ${before.score}% AI`, before.score >= 55 ? 'badge-amber' : 'badge-purple'));
+      telemetryStrip.appendChild(renderBadge(`After: ${after.score}% AI`, after.score >= 55 ? 'badge-amber' : after.score >= 25 ? 'badge-purple' : 'badge-green'));
+      const delta = before.score - after.score;
+      if (delta > 0) {
+        telemetryStrip.appendChild(renderBadge(`-${delta} pts reduced`, 'badge-green'));
+      }
+      telemetryStrip.appendChild(renderBadge(`${computeWordReshapePercent(originalText, improvedText)}% vocabulary reshaped`, 'badge-purple'));
+      if (latencySec) {
+        telemetryStrip.appendChild(renderBadge(`${latencySec}s`, 'badge-blue'));
+      }
+
+      beforePaneBody.textContent = originalText;
+      afterPaneBody.textContent = improvedText;
+      beforeWordCount.textContent = `${countWords(originalText)} words`;
+      afterWordCount.textContent = `${countWords(improvedText)} words`;
+      resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    async function callBrowserGemini(prompt, temperature = 0.85) {
+      const key = getSessionKey();
+      if (!key) {
+        throw new Error('NO_KEY');
+      }
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature, topP: 0.95, maxOutputTokens: 4096 }
+          })
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        const errMsg = data && data.error && data.error.message ? data.error.message : `HTTP ${res.status}`;
+        throw new Error(errMsg);
+      }
+      const candidate = data.candidates && data.candidates[0];
+      const parts = candidate && candidate.content && candidate.content.parts ? candidate.content.parts : [];
+      const text = parts.map((p) => p.text || '').join('').trim();
+      if (!text) throw new Error('Model returned an empty response.');
+      return text;
+    }
+
+    function buildPrompt(tool, style, text, extraSignals = []) {
+      const signalClause = extraSignals.length
+        ? `\nSpecifically eliminate these remaining patterns: ${extraSignals.join('; ')}.`
+        : '';
+
+      if (tool === 'HUMANIZER') {
+        return `You are an elite human academic editor. Rewrite the text below in "${style}" mode so it reads with completely natural human cadence, high sentence-length burstiness (mix short 5-10 word sentences with varied longer analytical sentences), zero stereotypical AI clichés (no delve, tapestry, multifaceted, underscore, paramount, foster, moreover/furthermore/additionally/in conclusion chains), and intact facts, statistics, citations, and technical terms.${signalClause} Output ONLY the rewritten text.\n\nText:\n${text}`;
+      }
+      if (tool === 'PARAPHRASER') {
+        return `Paraphrase the following text using "${style}" mode. Restructure sentence clauses from the ground up for crisp human phrasing while keeping all facts, numbers, domain terms, and citations verbatim.${signalClause} Output ONLY the paraphrased text.\n\nText:\n${text}`;
+      }
+      if (tool === 'GRAMMAR') {
+        return `Proofread and correct all spelling, punctuation, grammar, and awkward sentence construction errors in this text (${style}). Output ONLY the fully corrected text.\n\nText:\n${text}`;
+      }
+      if (tool === 'ACADEMIC') {
+        return `Elevate the academic tone, flow, and coherence of this draft focusing on "${style}". Preserve all citations, references, and statistics verbatim without inventing sources. Output ONLY the improved academic draft.\n\nText:\n${text}`;
+      }
+      return `Generate a ${style} academic summary preserving the core thesis, methodology/evidence, and key findings accurately. Output ONLY the summary.\n\nText:\n${text}`;
+    }
+
+    async function executeActiveTool(isRefinePass = false) {
+      if (state.isRunning) return;
+      const input = sourceEl.value.trim();
+      if (input.length < 15) {
+        showFeedback('Please paste or write at least 15 characters first.', 'error');
+        return;
+      }
+
+      if (state.activeTool === 'ANALYZER') {
+        showFeedback('');
+        renderAnalyzerResult(input);
+        return;
+      }
+
+      if (!getSessionKey()) {
+        showFeedback(
+          'To run rewriting in the browser, paste your own Gemini API key in "Browser AI Connection" above — or click "Run Instant AI Pattern Check" (no key needed) or download the Android APK.',
+          'info'
+        );
+        return;
+      }
+
+      state.isRunning = true;
+      runToolBtn.disabled = true;
+      refineDeeperBtn.disabled = true;
+      showFeedback('Processing with Deep Natural engine...', 'info');
+      const start = performance.now();
+
+      try {
+        const seedText = isRefinePass && state.outputText ? state.outputText : input;
+        const targetSignals = isRefinePass && state.lastAfterMetrics ? state.lastAfterMetrics.signals : [];
+        let result = await callBrowserGemini(
+          buildPrompt(state.activeTool, state.activeStyle, seedText, targetSignals),
+          state.activeTool === 'HUMANIZER' ? 0.88 : state.activeTool === 'PARAPHRASER' ? 0.82 : 0.45
+        );
+
+        if (!isRefinePass && autoDeepPolishEl.checked && (state.activeTool === 'HUMANIZER' || state.activeTool === 'PARAPHRASER')) {
+          const pass1Metrics = analyzeStylometry(result);
+          if (pass1Metrics.score > 10 || pass1Metrics.signals.length > 0) {
+            showFeedback('Running Pass 2 Deep Polish to minimize residual AI signals...', 'info');
+            result = await callBrowserGemini(
+              buildPrompt(state.activeTool, state.activeStyle, result, pass1Metrics.signals),
+              0.9
+            );
+          }
+        }
+
+        const elapsed = ((performance.now() - start) / 1000).toFixed(1);
+        showFeedback('');
+        renderComparisonResult(input, result, elapsed);
+      } catch (err) {
+        showFeedback(`Request failed: ${err.message}`, 'error');
+      } finally {
+        state.isRunning = false;
+        runToolBtn.disabled = false;
+        refineDeeperBtn.disabled = false;
+      }
+    }
+
+    runToolBtn.addEventListener('click', () => executeActiveTool(false));
+    refineDeeperBtn.addEventListener('click', () => executeActiveTool(true));
+
+    quickCheckBtn.addEventListener('click', () => {
+      const input = sourceEl.value.trim();
+      if (input.length < 15) {
+        showFeedback('Please paste at least 15 characters to inspect AI patterns.', 'error');
+        return;
+      }
+      showFeedback('');
+      renderAnalyzerResult(input);
+    });
+
+    document.getElementById('copyOutputBtn').addEventListener('click', async () => {
+      const text = state.outputText || sourceEl.value.trim();
+      if (!text) return;
+      await navigator.clipboard.writeText(text);
+      showToast('Copied output to clipboard!', 'success');
+    });
+
+    document.getElementById('downloadTxtBtn').addEventListener('click', () => {
+      const text = state.outputText || sourceEl.value.trim();
+      if (!text) return;
+      const title = (docTitleEl.value.trim() || 'humanwrite-output').replace(/[^a-z0-9_-]+/gi, '_');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${title}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    refreshKeyUi();
+    renderStyleChips();
+    updateWordStats();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

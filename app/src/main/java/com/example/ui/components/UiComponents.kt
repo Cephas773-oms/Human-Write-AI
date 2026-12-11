@@ -31,12 +31,14 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Spellcheck
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -47,8 +49,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,10 +130,67 @@ fun computeWordReshapePercent(originalText: String, improvedText: String): Int {
     return ((1f - overlap) * 100f).toInt().coerceIn(0, 100)
 }
 
-fun openWebAccessUrl(context: Context, url: String) {
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+object WebPortalPrefs {
+    private const val PREFS_NAME = "humanwrite_portal_prefs"
+    private const val KEY_PORTAL_URL = "browser_portal_url"
+
+    fun getSavedUrl(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val stored = prefs.getString(KEY_PORTAL_URL, "").orEmpty().trim()
+        if (stored.isNotBlank() && !stored.contains(".run.app", ignoreCase = true)) {
+            return stored
+        }
+        val resourceFallback = runCatching {
+            context.getString(R.string.web_access_url).trim()
+        }.getOrDefault("")
+        return if (resourceFallback.startsWith("http", ignoreCase = true) &&
+            !resourceFallback.contains(".run.app", ignoreCase = true)
+        ) {
+            resourceFallback
+        } else {
+            ""
+        }
     }
+
+    fun validateAndSaveUrl(context: Context, rawUrl: String): Result<String> {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isBlank()) {
+            return Result.failure(IllegalArgumentException("Please enter your GitHub Pages or web portal URL."))
+        }
+        val withScheme = if (trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true)
+        ) {
+            trimmed
+        } else {
+            "https://$trimmed"
+        }
+        val uri = runCatching { Uri.parse(withScheme) }.getOrNull()
+        val host = uri?.host.orEmpty()
+        if (uri == null || host.isBlank() || (!host.contains('.') && host != "localhost")) {
+            return Result.failure(IllegalArgumentException("Enter a valid URL such as https://username.github.io/HumanWrite-AI/studio.html"))
+        }
+        if (host.endsWith(".run.app", ignoreCase = true)) {
+            return Result.failure(IllegalArgumentException("Preview *.run.app links are unavailable externally. Enter your GitHub Pages URL instead."))
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_PORTAL_URL, withScheme)
+            .apply()
+        return Result.success(withScheme)
+    }
+}
+
+fun openWebAccessUrl(context: Context, url: String): Boolean {
+    val clean = url.trim()
+    if (!clean.startsWith("http://", ignoreCase = true) &&
+        !clean.startsWith("https://", ignoreCase = true)
+    ) {
+        return false
+    }
+    return runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(clean)))
+        true
+    }.getOrDefault(false)
 }
 
 fun copyWebAccessUrl(context: Context, url: String) {
@@ -149,6 +210,148 @@ fun shareWebAccessUrl(context: Context, url: String) {
     context.startActivity(Intent.createChooser(shareIntent, "Share HumanWrite AI Link"))
 }
 
+@Composable
+fun BrowserAccessDialog(
+    currentUrl: String,
+    onDismiss: () -> Unit,
+    onUrlSaved: (String) -> Unit,
+    onNotify: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var urlDraft by remember(currentUrl) { mutableStateOf(currentUrl) }
+    var activeUrl by remember(currentUrl) { mutableStateOf(currentUrl) }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.Language, contentDescription = null, tint = BrandBlue)
+                Text("Browser Studio Link")
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Paste your GitHub Pages Web Studio link (ending in /studio.html or your repository site URL) so you and classmates can open HumanWrite AI in any browser.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = urlDraft,
+                    onValueChange = {
+                        urlDraft = it
+                        validationError = null
+                    },
+                    label = { Text("Web Portal / Studio URL") },
+                    placeholder = { Text(stringResource(R.string.web_access_placeholder)) },
+                    singleLine = true,
+                    isError = validationError != null,
+                    supportingText = validationError?.let { err ->
+                        { Text(err, color = MaterialTheme.colorScheme.error) }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("browser_url_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            WebPortalPrefs.validateAndSaveUrl(context, urlDraft)
+                                .onSuccess { saved ->
+                                    activeUrl = saved
+                                    urlDraft = saved
+                                    onUrlSaved(saved)
+                                    onNotify("Browser link saved.")
+                                }
+                                .onFailure { err ->
+                                    validationError = err.message
+                                }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("save_browser_link_button")
+                    ) {
+                        Text("Save Link")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val target = activeUrl.ifBlank { urlDraft.trim() }
+                            WebPortalPrefs.validateAndSaveUrl(context, target)
+                                .onSuccess { saved ->
+                                    activeUrl = saved
+                                    onUrlSaved(saved)
+                                    copyWebAccessUrl(context, saved)
+                                    onDismiss()
+                                    onNotify("Browser link copied.")
+                                }
+                                .onFailure { err ->
+                                    validationError = err.message
+                                }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Copy")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val target = activeUrl.ifBlank { urlDraft.trim() }
+                            WebPortalPrefs.validateAndSaveUrl(context, target)
+                                .onSuccess { saved ->
+                                    activeUrl = saved
+                                    onUrlSaved(saved)
+                                    onDismiss()
+                                    shareWebAccessUrl(context, saved)
+                                }
+                                .onFailure { err ->
+                                    validationError = err.message
+                                }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Share")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val target = urlDraft.trim().ifBlank { activeUrl }
+                WebPortalPrefs.validateAndSaveUrl(context, target)
+                    .onSuccess { saved ->
+                        onUrlSaved(saved)
+                        onDismiss()
+                        if (!openWebAccessUrl(context, saved)) {
+                            onNotify("Could not launch browser for that link.")
+                        }
+                    }
+                    .onFailure { err ->
+                        validationError = err.message
+                    }
+            }) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Open in Browser")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrowserAccessCard(
@@ -156,7 +359,8 @@ fun BrowserAccessCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val webUrl = stringResource(R.string.web_access_url)
+    var webUrl by remember { mutableStateOf(WebPortalPrefs.getSavedUrl(context)) }
+    var showEditDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -202,7 +406,7 @@ fun BrowserAccessCard(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Use or share HumanWrite AI in any browser — no app download required.",
+                        text = "Open or share HumanWrite AI Web Studio in any browser — no APK install required.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFCBD5E1)
                     )
@@ -216,10 +420,10 @@ fun BrowserAccessCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = webUrl,
+                    text = webUrl.ifBlank { "No GitHub Pages link saved yet — tap Set Link to add your portal URL." },
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF93C5FD),
-                    maxLines = 1,
+                    color = if (webUrl.isNotBlank()) Color(0xFF93C5FD) else Color(0xFFE2E8F0),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                 )
@@ -231,7 +435,13 @@ fun BrowserAccessCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
-                    onClick = { openWebAccessUrl(context, webUrl) },
+                    onClick = {
+                        if (webUrl.isBlank()) {
+                            showEditDialog = true
+                        } else if (!openWebAccessUrl(context, webUrl)) {
+                            showEditDialog = true
+                        }
+                    },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BrandBlue,
@@ -246,47 +456,75 @@ fun BrowserAccessCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Open in Browser")
+                    Text(if (webUrl.isBlank()) "Set & Open Link" else "Open in Browser")
                 }
 
                 OutlinedButton(
-                    onClick = {
-                        copyWebAccessUrl(context, webUrl)
-                        onNotify("Browser link copied to clipboard.")
-                    },
+                    onClick = { showEditDialog = true },
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.35f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier.testTag("copy_browser_link_button")
+                    modifier = Modifier.testTag("edit_browser_link_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.ContentCopy,
+                        imageVector = Icons.Filled.Edit,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Copy Link")
+                    Text(if (webUrl.isBlank()) "Set Link" else "Edit Link")
                 }
 
-                OutlinedButton(
-                    onClick = { shareWebAccessUrl(context, webUrl) },
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.35f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier.testTag("share_browser_link_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Share")
+                if (webUrl.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            copyWebAccessUrl(context, webUrl)
+                            onNotify("Browser link copied to clipboard.")
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.testTag("copy_browser_link_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Copy Link")
+                    }
+
+                    OutlinedButton(
+                        onClick = { shareWebAccessUrl(context, webUrl) },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.testTag("share_browser_link_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Share")
+                    }
                 }
             }
         }
+    }
+
+    if (showEditDialog) {
+        BrowserAccessDialog(
+            currentUrl = webUrl,
+            onDismiss = { showEditDialog = false },
+            onUrlSaved = { saved -> webUrl = saved },
+            onNotify = onNotify
+        )
     }
 }
 

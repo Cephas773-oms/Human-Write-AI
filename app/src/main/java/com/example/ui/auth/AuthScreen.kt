@@ -68,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.ui.components.BrowserAccessDialog
+import com.example.ui.components.WebPortalPrefs
 import com.example.ui.components.openWebAccessUrl
 import com.example.ui.components.shareWebAccessUrl
 import com.example.ui.theme.BrandBlue
@@ -88,6 +90,8 @@ fun AuthScreen(
     var isCheckingSession by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showRecoveryDialog by remember { mutableStateOf(false) }
+    var showBrowserDialog by remember { mutableStateOf(false) }
+    var webAccessUrl by remember { mutableStateOf(WebPortalPrefs.getSavedUrl(context)) }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -103,8 +107,6 @@ fun AuthScreen(
             scope = scope
         )
     }
-
-    val webAccessUrl = stringResource(R.string.web_access_url)
 
     Box(
         modifier = Modifier
@@ -399,7 +401,11 @@ fun AuthScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
-                                onClick = { openWebAccessUrl(context, webAccessUrl) },
+                                onClick = {
+                                    if (webAccessUrl.isBlank() || !openWebAccessUrl(context, webAccessUrl)) {
+                                        showBrowserDialog = true
+                                    }
+                                },
                                 border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.3f)),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
                                 shape = RoundedCornerShape(12.dp),
@@ -409,10 +415,16 @@ fun AuthScreen(
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Open in Browser")
+                                Text(if (webAccessUrl.isBlank()) "Set Browser Link" else "Open in Browser")
                             }
                             OutlinedButton(
-                                onClick = { shareWebAccessUrl(context, webAccessUrl) },
+                                onClick = {
+                                    if (webAccessUrl.isBlank()) {
+                                        showBrowserDialog = true
+                                    } else {
+                                        shareWebAccessUrl(context, webAccessUrl)
+                                    }
+                                },
                                 border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.3f)),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
                                 shape = RoundedCornerShape(12.dp),
@@ -466,6 +478,15 @@ fun AuthScreen(
                     Text("Close")
                 }
             }
+        )
+    }
+
+    if (showBrowserDialog) {
+        BrowserAccessDialog(
+            currentUrl = webAccessUrl,
+            onDismiss = { showBrowserDialog = false },
+            onUrlSaved = { saved -> webAccessUrl = saved },
+            onNotify = { _ -> }
         )
     }
 }
