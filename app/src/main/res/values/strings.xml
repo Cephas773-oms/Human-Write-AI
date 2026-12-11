@@ -6,5 +6,6 @@
     <string name="auth_signin_heading">Welcome to HumanWrite AI</string>
     <string name="auth_signin_caption">Sign in with your Google account to sync documents, writing history, and personalized usage credits.</string>
     <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="web_access_url">https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app</string>
     <string name="designed_by_credit">Designed by Petrus Petros Cephas</string>
 </resources>

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
@@ -36,6 +37,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,8 +48,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +66,7 @@ import com.example.data.model.WritingToolType
 import com.example.ui.components.StatMetricCard
 import com.example.ui.components.SubscriptionBadge
 import com.example.ui.components.formatTimestamp
+import com.example.ui.components.shareWebAccessUrl
 import com.example.ui.components.toolAccentColor
 import com.example.ui.components.toolIcon
 import com.example.ui.theme.BrandBlue
@@ -87,6 +92,8 @@ fun StudentDashboardScreen(
     onOpenHistory: () -> Unit,
     onOpenPlans: () -> Unit
 ) {
+    val context = LocalContext.current
+    val webAccessUrl = stringResource(R.string.web_access_url)
     val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val dailyUsed = if (userProfile?.lastUsageDate == todayKey) userProfile.dailyWordsUsed else 0L
     val dailyLimit = subscription?.dailyWordLimit ?: systemSettings.freeDailyWordLimit
@@ -218,9 +225,20 @@ fun StudentDashboardScreen(
                             Spacer(Modifier.width(6.dp))
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                         }
+                        OutlinedButton(
+                            onClick = { shareWebAccessUrl(context, webAccessUrl) },
+                            border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.3f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("dashboard_share_web_link")
+                        ) {
+                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Web Link")
+                        }
                         if (subscription?.planTier != "PREMIUM" && userAccount?.role != "admin") {
                             TextButton(onClick = onOpenPlans) {
-                                Text("View Plans", color = Color(0xFF93C5FD))
+                                Text("Plans", color = Color(0xFF93C5FD))
                             }
                         }
                     }
@@ -491,69 +509,102 @@ private fun ToolQuickCard(
     modifier: Modifier = Modifier
 ) {
     val accent = toolAccentColor(tool)
+    val categoryTag = when (tool) {
+        WritingToolType.HUMANIZER -> "NATURALIZE"
+        WritingToolType.ANALYZER -> "AI CHECK"
+        WritingToolType.PARAPHRASER -> "REWRITE"
+        WritingToolType.GRAMMAR -> "COPY EDIT"
+        WritingToolType.ACADEMIC -> "SCHOLARLY"
+        WritingToolType.SUMMARIZER -> "SYNTHESIS"
+    }
     Card(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .testTag("tool_card_${tool.name.lowercase()}"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (enabled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.3f))))
+            )
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accent.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = toolIcon(tool),
-                        contentDescription = tool.displayName,
-                        tint = accent,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                if (!enabled) {
-                    Surface(
-                        color = WarningAmberBg,
-                        shape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(accent.copy(alpha = 0.22f), accent.copy(alpha = 0.08f))
+                                )
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "PRO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = WarningAmber,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        Icon(
+                            imageVector = toolIcon(tool),
+                            contentDescription = tool.displayName,
+                            tint = accent,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
+                    if (!enabled) {
+                        Surface(
+                            color = WarningAmberBg,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "PRO",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = WarningAmber,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    } else {
+                        Surface(
+                            color = accent.copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = categoryTag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accent,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                 }
+                Text(
+                    text = tool.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = tool.tagline,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = tool.displayName,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = tool.tagline,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

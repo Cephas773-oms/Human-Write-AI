@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -62,6 +64,7 @@ import com.example.data.model.Transaction
 import com.example.data.model.UiState
 import com.example.data.model.UserAccount
 import com.example.data.model.UserProfile
+import com.example.ui.components.BrowserAccessCard
 import com.example.ui.components.SubscriptionBadge
 import com.example.ui.components.formatTimestamp
 import com.example.ui.theme.BrandBlue
@@ -83,7 +86,8 @@ fun ProfileAndPlansScreen(
     transactionsState: UiState<List<Transaction>>,
     onUpdateProfile: (String, String, String, String) -> Unit,
     onRequestPremiumUpgrade: () -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     var showEditDialog by remember { mutableStateOf(false) }
@@ -98,8 +102,16 @@ fun ProfileAndPlansScreen(
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, BrandBlue.copy(alpha = 0.28f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(Brush.horizontalGradient(listOf(BrandBlue, BrandPurple)))
+                    )
                 Column(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -217,7 +229,13 @@ fun ProfileAndPlansScreen(
                         }
                     }
                 }
+                }
             }
+        }
+
+        // 1B. Browser Access & Share Link Card
+        item {
+            BrowserAccessCard(onNotify = onShowMessage)
         }
 
         // 2. Plan Structure (Free vs Premium)
@@ -247,22 +265,38 @@ fun ProfileAndPlansScreen(
 
         item {
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.5.dp, BrandPurple.copy(alpha = 0.6f))
+                border = BorderStroke(1.5.dp, BrandPurple.copy(alpha = 0.65f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = BrandPurple)
-                            Text("Premium Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = BrandPurple)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .background(Brush.horizontalGradient(listOf(BrandBlue, BrandPurple)))
+                    )
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Filled.WorkspacePremium, contentDescription = null, tint = BrandPurple)
+                                Text("Premium Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = BrandPurple)
+                            }
+                            Surface(color = BrandPurpleLight, shape = RoundedCornerShape(999.dp)) {
+                                Text(
+                                    text = "$19 / ${systemSettings.premiumDurationDays}d",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = BrandPurple,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
-                        Text("$19 / ${systemSettings.premiumDurationDays}d", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    }
 
                     Text("• Daily word limit: ${systemSettings.premiumDailyWordLimit} words")
                     Text("• Monthly word limit: ${systemSettings.premiumMonthlyWordLimit} words")
@@ -320,6 +354,7 @@ fun ProfileAndPlansScreen(
                             )
                         }
                     }
+                }
                 }
             }
         }

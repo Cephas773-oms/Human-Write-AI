@@ -26,10 +26,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,6 +42,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.ui.components.openWebAccessUrl
+import com.example.ui.components.shareWebAccessUrl
 import com.example.ui.theme.BrandBlue
 import com.example.ui.theme.BrandPurple
 import com.example.ui.theme.DeepNavy
@@ -98,12 +104,14 @@ fun AuthScreen(
         )
     }
 
+    val webAccessUrl = stringResource(R.string.web_access_url)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(DeepNavy, SlateNavy, Color(0xFF172554))
+                    colors = listOf(DeepNavy, Color(0xFF1E1B4B), SlateNavy, Color(0xFF0F172A))
                 )
             )
             .safeDrawingPadding()
@@ -226,8 +234,14 @@ fun AuthScreen(
                 Card(
                     colors = CardDefaults.cardColors(containerColor = PureWhite),
                     shape = RoundedCornerShape(24.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .background(Brush.horizontalGradient(listOf(BrandBlue, BrandPurple)))
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -347,6 +361,66 @@ fun AuthScreen(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text("Account Recovery")
+                            }
+                        }
+                    }
+                }
+
+                // Instant Browser Access Bar
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = PureWhite.copy(alpha = 0.08f)),
+                    border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.16f)),
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Language,
+                                contentDescription = null,
+                                tint = Color(0xFF93C5FD),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Prefer using a browser without downloading?",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = PureWhite
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { openWebAccessUrl(context, webAccessUrl) },
+                                border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.3f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("auth_open_browser_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open in Browser")
+                            }
+                            OutlinedButton(
+                                onClick = { shareWebAccessUrl(context, webAccessUrl) },
+                                border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.3f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = PureWhite),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("auth_share_browser_button")
+                            ) {
+                                Icon(Icons.Filled.Share, contentDescription = "Share browser link", modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Share")
                             }
                         }
                     }

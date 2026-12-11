@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -188,84 +190,113 @@ fun WritingWorkspaceScreen(
         // 2. Active Tool Description & Style Selector
         item {
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.3f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = toolIcon(state.selectedTool),
-                            contentDescription = null,
-                            tint = activeAccent
-                        )
-                        Text(
-                            text = state.selectedTool.displayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(
-                        text = state.selectedTool.tagline,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(Brush.horizontalGradient(listOf(activeAccent, activeAccent.copy(alpha = 0.25f))))
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        state.selectedTool.styleOptions.forEach { style ->
-                            FilterChip(
-                                selected = state.selectedStyle == style,
-                                onClick = { onSelectStyle(style) },
-                                label = { Text(style) }
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(activeAccent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = toolIcon(state.selectedTool),
+                                    contentDescription = null,
+                                    tint = activeAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = state.selectedTool.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Mode: ${state.selectedStyle}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = activeAccent
+                                )
+                            }
                         }
-                    }
-
-                    if (state.selectedTool == WritingToolType.HUMANIZER ||
-                        state.selectedTool == WritingToolType.PARAPHRASER
-                    ) {
+                        Text(
+                            text = state.selectedTool.tagline,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            FilterChip(
-                                selected = state.autoVerifyNaturalness,
-                                onClick = { onToggleAutoVerify(!state.autoVerifyNaturalness) },
-                                label = { Text("Live Before/After AI Check") },
-                                leadingIcon = if (state.autoVerifyNaturalness) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Filled.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else null,
-                                modifier = Modifier.testTag("workspace_toggle_live_check")
-                            )
-                            FilterChip(
-                                selected = state.autoDeepPolish,
-                                onClick = { onToggleAutoDeepPolish(!state.autoDeepPolish) },
-                                label = { Text("Auto 2-Pass Deep Polish") },
-                                leadingIcon = if (state.autoDeepPolish) {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoAwesome,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else null,
-                                modifier = Modifier.testTag("workspace_toggle_deep_polish")
-                            )
+                            state.selectedTool.styleOptions.forEach { style ->
+                                FilterChip(
+                                    selected = state.selectedStyle == style,
+                                    onClick = { onSelectStyle(style) },
+                                    label = { Text(style) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = activeAccent.copy(alpha = 0.15f),
+                                        selectedLabelColor = activeAccent
+                                    )
+                                )
+                            }
+                        }
+
+                        if (state.selectedTool == WritingToolType.HUMANIZER ||
+                            state.selectedTool == WritingToolType.PARAPHRASER
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = state.autoVerifyNaturalness,
+                                    onClick = { onToggleAutoVerify(!state.autoVerifyNaturalness) },
+                                    label = { Text("Live Before/After AI Check") },
+                                    leadingIcon = if (state.autoVerifyNaturalness) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Filled.CheckCircle,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    modifier = Modifier.testTag("workspace_toggle_live_check")
+                                )
+                                FilterChip(
+                                    selected = state.autoDeepPolish,
+                                    onClick = { onToggleAutoDeepPolish(!state.autoDeepPolish) },
+                                    label = { Text("Auto 2-Pass Deep Polish") },
+                                    leadingIcon = if (state.autoDeepPolish) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Filled.AutoAwesome,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    modifier = Modifier.testTag("workspace_toggle_deep_polish")
+                                )
+                            }
                         }
                     }
                 }
@@ -277,7 +308,8 @@ fun WritingWorkspaceScreen(
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),

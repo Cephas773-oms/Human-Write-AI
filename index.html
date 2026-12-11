@@ -4,32 +4,32 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0B1437" />
-  <meta name="description" content="HumanWrite AI — AI-powered academic writing platform. Download the Android APK or install the web portal." />
+  <meta name="description" content="HumanWrite AI — AI-powered academic writing platform. Launch directly in your browser or download the Android APK." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="HumanWrite AI" />
-  <title>HumanWrite AI — Academic Writing Platform</title>
+  <title>HumanWrite AI — Browser &amp; Android Academic Writing Studio</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
   <link rel="apple-touch-icon" href="./app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
   <style>
     :root {
-      --navy-950: #070d26;
+      --navy-950: #060b1f;
       --navy-900: #0b1437;
-      --navy-800: #132152;
+      --navy-800: #172554;
+      --indigo-900: #1e1b4b;
       --blue-600: #2563eb;
       --blue-500: #3b82f6;
-      --purple-600: #6d28d9;
-      --purple-500: #7c3aed;
+      --purple-600: #7c3aed;
+      --teal-600: #0d9488;
+      --emerald-600: #059669;
+      --emerald-50: #ecfdf5;
       --slate-900: #0f172a;
       --slate-700: #334155;
       --slate-500: #64748b;
       --slate-200: #e2e8f0;
-      --slate-100: #f1f5f9;
       --bg-light: #f8fafc;
       --white: #ffffff;
-      --emerald-600: #059669;
-      --emerald-50: #ecfdf5;
     }
 
     * {
@@ -54,25 +54,29 @@
 
     .container {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 0 auto;
       padding: 0 20px;
     }
 
-    /* Header & Hero */
+    /* Hero Backdrop */
     .hero-wrap {
-      background: radial-gradient(circle at 85% 15%, rgba(109, 40, 217, 0.35), transparent 42%),
-                  radial-gradient(circle at 12% 85%, rgba(37, 99, 235, 0.32), transparent 45%),
-                  linear-gradient(155deg, var(--navy-950) 0%, var(--navy-900) 55%, var(--navy-800) 100%);
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 86% 14%, rgba(124, 58, 237, 0.42), transparent 40%),
+        radial-gradient(circle at 12% 82%, rgba(37, 99, 235, 0.38), transparent 46%),
+        radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.16), transparent 60%),
+        linear-gradient(155deg, var(--navy-950) 0%, var(--indigo-900) 48%, var(--navy-800) 100%);
       color: var(--white);
-      padding-bottom: 64px;
+      padding-bottom: 68px;
     }
 
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 18px 0;
+      padding: 20px 0;
       gap: 16px;
       flex-wrap: wrap;
     }
@@ -86,16 +90,17 @@
     }
 
     .brand-logo {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
       object-fit: contain;
       background: var(--white);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      padding: 2px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
     }
 
     .brand-title {
-      font-size: 1.15rem;
+      font-size: 1.2rem;
       font-weight: 800;
       letter-spacing: -0.02em;
     }
@@ -103,10 +108,10 @@
     .brand-sub {
       display: block;
       font-size: 0.72rem;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
       color: #93c5fd;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .nav-actions {
@@ -122,9 +127,9 @@
       justify-content: center;
       gap: 8px;
       padding: 12px 20px;
-      border-radius: 12px;
+      border-radius: 13px;
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       text-decoration: none;
       cursor: pointer;
       border: none;
@@ -138,39 +143,56 @@
     .btn-primary {
       background: linear-gradient(135deg, var(--blue-600), var(--purple-600));
       color: var(--white);
-      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.38);
     }
 
     .btn-primary:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 14px 30px rgba(109, 40, 217, 0.45);
+      transform: translateY(-2px);
+      box-shadow: 0 16px 34px rgba(124, 58, 237, 0.48);
+    }
+
+    .btn-browser {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: var(--white);
+      box-shadow: 0 10px 26px rgba(14, 165, 233, 0.34);
+    }
+
+    .btn-browser:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px rgba(14, 165, 233, 0.45);
     }
 
     .btn-secondary {
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.11);
       color: var(--white);
-      border: 1px solid rgba(255, 255, 255, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(8px);
     }
 
     .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.19);
     }
 
-    .btn-light-outline {
+    .btn-outline-dark {
       background: var(--white);
       color: var(--navy-900);
       border: 1px solid var(--slate-200);
     }
 
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.2fr 0.8fr;
-      gap: 36px;
-      align-items: center;
-      padding-top: 28px;
+    .btn-outline-dark:hover {
+      border-color: var(--blue-500);
+      background: #f8faff;
     }
 
-    @media (max-width: 860px) {
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      gap: 36px;
+      align-items: center;
+      padding-top: 24px;
+    }
+
+    @media (max-width: 880px) {
       .hero-grid {
         grid-template-columns: 1fr;
         gap: 28px;
@@ -183,27 +205,50 @@
       gap: 8px;
       padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(59, 130, 246, 0.16);
-      border: 1px solid rgba(147, 197, 253, 0.35);
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(147, 197, 253, 0.38);
       color: #bfdbfe;
       font-size: 0.82rem;
-      font-weight: 600;
+      font-weight: 700;
       margin-bottom: 18px;
     }
 
     .hero-h1 {
-      font-size: clamp(2rem, 4vw, 3rem);
-      line-height: 1.15;
+      font-size: clamp(2.1rem, 4.2vw, 3.15rem);
+      line-height: 1.12;
       font-weight: 800;
       letter-spacing: -0.03em;
       margin-bottom: 16px;
+    }
+
+    .hero-accent {
+      background: linear-gradient(120deg, #93c5fd, #c4b5fd, #6ee7b7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     .hero-desc {
       color: #cbd5e1;
       font-size: 1.06rem;
       max-width: 58ch;
-      margin-bottom: 26px;
+      margin-bottom: 24px;
+    }
+
+    .highlight-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .mode-pill {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #e2e8f0;
     }
 
     .cta-row {
@@ -221,24 +266,19 @@
       font-size: 0.85rem;
     }
 
-    .apk-meta span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
     .hero-card {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 24px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.06));
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 26px;
       padding: 28px;
-      backdrop-filter: blur(12px);
+      backdrop-filter: blur(14px);
       text-align: center;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
     }
 
     .hero-card-logo {
-      width: 112px;
-      height: 112px;
+      width: 108px;
+      height: 108px;
       border-radius: 24px;
       background: var(--white);
       padding: 6px;
@@ -253,7 +293,8 @@
       gap: 6px;
       padding: 5px 12px;
       border-radius: 999px;
-      background: rgba(16, 185, 129, 0.18);
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(110, 231, 183, 0.35);
       color: #6ee7b7;
       font-size: 0.8rem;
       font-weight: 700;
@@ -261,24 +302,30 @@
     }
 
     .hero-card h2 {
-      font-size: 1.25rem;
+      font-size: 1.28rem;
       margin-bottom: 8px;
     }
 
     .hero-card p {
-      font-size: 0.9rem;
+      font-size: 0.91rem;
       color: #cbd5e1;
       margin-bottom: 18px;
+    }
+
+    .card-btn-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     /* Main Content Sections */
     main {
       flex: 1;
-      padding: 48px 0 64px;
+      padding: 46px 0 64px;
     }
 
     .section-title {
-      font-size: 1.65rem;
+      font-size: 1.7rem;
       font-weight: 800;
       color: var(--navy-900);
       letter-spacing: -0.02em;
@@ -287,24 +334,69 @@
 
     .section-sub {
       color: var(--slate-500);
-      margin-bottom: 28px;
-      max-width: 65ch;
+      margin-bottom: 26px;
+      max-width: 68ch;
+    }
+
+    /* Browser Access Spotlight Panel */
+    .browser-spotlight {
+      background: linear-gradient(135deg, #ffffff 0%, #eff6ff 52%, #f5f3ff 100%);
+      border: 1px solid #c7d2fe;
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 12px 32px rgba(37, 99, 235, 0.08);
+      margin-bottom: 40px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    @media (max-width: 820px) {
+      .browser-spotlight {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .browser-tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: var(--blue-600);
+      margin-bottom: 10px;
+    }
+
+    .url-box {
+      background: var(--white);
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      color: var(--blue-600);
+      word-break: break-all;
+      margin: 12px 0 16px;
     }
 
     /* Install Steps Card */
     .install-panel {
       background: var(--white);
       border: 1px solid var(--slate-200);
-      border-radius: 22px;
+      border-radius: 24px;
       padding: 28px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
       margin-bottom: 48px;
     }
 
     .steps-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
+      gap: 18px;
       margin-top: 20px;
     }
 
@@ -317,18 +409,18 @@
     .step-box {
       background: var(--bg-light);
       border: 1px solid var(--slate-200);
-      border-radius: 16px;
-      padding: 18px;
+      border-radius: 18px;
+      padding: 20px;
     }
 
     .step-num {
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       border-radius: 999px;
       background: linear-gradient(135deg, var(--blue-600), var(--purple-600));
       color: var(--white);
       font-weight: 800;
-      font-size: 0.85rem;
+      font-size: 0.88rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -336,7 +428,7 @@
     }
 
     .step-box h3 {
-      font-size: 1rem;
+      font-size: 1.02rem;
       color: var(--navy-900);
       margin-bottom: 6px;
     }
@@ -369,27 +461,35 @@
     .tool-card {
       background: var(--white);
       border: 1px solid var(--slate-200);
-      border-radius: 18px;
-      padding: 22px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
-      transition: transform 0.16s ease, border-color 0.16s ease;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
     }
 
     .tool-card:hover {
-      transform: translateY(-2px);
+      transform: translateY(-3px);
+      box-shadow: 0 14px 28px rgba(15, 23, 42, 0.08);
       border-color: #c7d2fe;
+    }
+
+    .tool-accent {
+      height: 4px;
+      width: 100%;
+    }
+
+    .tool-body {
+      padding: 20px 22px 22px;
     }
 
     .tool-tag {
       display: inline-block;
       font-size: 0.72rem;
-      font-weight: 700;
+      font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       padding: 4px 10px;
       border-radius: 999px;
-      background: #eef2ff;
-      color: var(--purple-600);
       margin-bottom: 10px;
     }
 
@@ -423,9 +523,9 @@
 
     /* Footer */
     footer {
-      background: var(--navy-900);
+      background: linear-gradient(180deg, var(--navy-900), var(--navy-950));
       color: #cbd5e1;
-      padding: 22px 20px;
+      padding: 24px 20px;
       text-align: center;
       font-size: 0.9rem;
     }
@@ -454,7 +554,15 @@
         </a>
 
         <div class="nav-actions">
-          <a href="#install-guide" class="btn btn-secondary">Install Guide</a>
+          <a
+            href="https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-browser"
+          >
+            Open in Browser
+          </a>
+          <a href="#install-guide" class="btn btn-secondary">APK Guide</a>
           <a
             href="./downloads/HumanWrite-AI.apk"
             download="HumanWrite-AI.apk"
@@ -468,14 +576,32 @@
 
       <section class="hero-grid">
         <div>
-          <div class="pill-badge">Android App &amp; Installable Web Portal</div>
-          <h1 class="hero-h1">Write with clarity, nuance, and academic integrity.</h1>
+          <div class="pill-badge">Use Instantly in Browser • Or Download Android APK</div>
+          <h1 class="hero-h1">
+            Write with clarity, natural cadence, and <span class="hero-accent">academic integrity.</span>
+          </h1>
           <p class="hero-desc">
-            HumanWrite AI empowers students, researchers, and educators with six specialized writing
-            tools, side-by-side comparisons, TXT/DOCX/PDF support, and synchronized cloud history.
+            HumanWrite AI transforms stiff drafts into authentic human prose using Deep Natural &amp;
+            Deep Rewrite modes, real-time Before/After AI-pattern checks, TXT/DOCX/PDF support, and
+            cloud sync — accessible directly in your browser or on Android.
           </p>
 
+          <div class="highlight-pills">
+            <span class="mode-pill">Deep Natural Humanizer</span>
+            <span class="mode-pill">QuillBot-Style Paraphrase Modes</span>
+            <span class="mode-pill">Live Before/After Pattern Check</span>
+            <span class="mode-pill">No-Download Browser Access</span>
+          </div>
+
           <div class="cta-row">
+            <a
+              href="https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-browser"
+            >
+              Open Live App in Browser
+            </a>
             <a
               id="downloadApkBtn"
               href="./downloads/HumanWrite-AI.apk"
@@ -483,17 +609,17 @@
               type="application/vnd.android.package-archive"
               class="btn btn-primary"
             >
-              Download Android APK (v1.0)
+              Download Android APK
             </a>
             <button id="installPwaBtn" type="button" class="btn btn-secondary">
-              Install Web Portal (PWA)
+              Install Web Portal
             </button>
           </div>
 
           <div class="apk-meta">
             <span id="apkStatusBadge">Checking APK package...</span>
             <span>Android 7.0+ (API 24+)</span>
-            <span>Package: com.aistudio.humanwrite.kmpqrz</span>
+            <span>Works on Desktop, iOS &amp; Android Browsers</span>
           </div>
 
           <div id="pwaStatus" class="notice-box" role="status"></div>
@@ -505,32 +631,84 @@
             alt="HumanWrite AI App Icon"
             class="hero-card-logo"
           />
-          <div class="status-chip">APK Ready for Android</div>
-          <h2>Direct Mobile Package</h2>
+          <div class="status-chip">Browser &amp; Android Ready</div>
+          <h2>Choose How You Access</h2>
           <p>
-            Download the compiled Android application package directly to your phone and install it
-            in under a minute.
+            Launch the full workspace right inside your web browser with zero downloads, or grab the
+            direct Android APK for offline-shortcut phone installation.
           </p>
-          <a
-            id="cardDownloadApkBtn"
-            href="./downloads/HumanWrite-AI.apk"
-            download="HumanWrite-AI.apk"
-            type="application/vnd.android.package-archive"
-            class="btn btn-primary"
-            style="width: 100%;"
-          >
-            Get HumanWrite-AI.apk
-          </a>
+          <div class="card-btn-stack">
+            <a
+              href="https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-browser"
+              style="width: 100%;"
+            >
+              Launch in Browser (No Download)
+            </a>
+            <a
+              id="cardDownloadApkBtn"
+              href="./downloads/HumanWrite-AI.apk"
+              download="HumanWrite-AI.apk"
+              type="application/vnd.android.package-archive"
+              class="btn btn-primary"
+              style="width: 100%;"
+            >
+              Get HumanWrite-AI.apk
+            </a>
+          </div>
         </aside>
       </section>
     </div>
   </div>
 
   <main class="container">
+    <section id="browser-access" class="browser-spotlight">
+      <div>
+        <span class="browser-tag">Zero Download Required</span>
+        <h2 class="section-title">Prefer Viewing in the Browser?</h2>
+        <p style="color: var(--slate-700);">
+          Students and reviewers on iPhone, Mac, Windows, Chromebook, or Android who do not want to
+          install an APK can open the live interactive HumanWrite AI app directly in their browser
+          using the link below.
+        </p>
+        <div class="url-box" id="browserUrlText">
+          https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app
+        </div>
+        <div class="cta-row" style="margin-bottom: 0;">
+          <a
+            href="https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-browser"
+          >
+            Open System in Browser
+          </a>
+          <button id="copyBrowserLinkBtn" type="button" class="btn btn-outline-dark">
+            Copy Browser Link
+          </button>
+        </div>
+        <div id="copyNotice" class="notice-box" role="status"></div>
+      </div>
+
+      <div class="step-box" style="background: var(--white);">
+        <div class="step-num">✓</div>
+        <h3>Same Account, Synced Cloud Workspace</h3>
+        <p style="margin-bottom: 10px;">
+          Sign in with Google in the browser or on your phone — your saved drafts, Before/After
+          comparisons, and credit limits stay automatically synchronized.
+        </p>
+        <p style="font-size: 0.82rem; color: var(--slate-500);">
+          Tip: Bookmark the link above or share it directly with classmates and study groups.
+        </p>
+      </div>
+    </section>
+
     <section id="install-guide" class="install-panel">
       <h2 class="section-title">How to Install the APK on Your Android Phone</h2>
       <p class="section-sub">
-        Follow these three quick steps after tapping the download button above.
+        Prefer a dedicated app icon on Android? Follow these three quick steps after tapping Download APK.
       </p>
 
       <div class="steps-grid">
@@ -564,63 +742,81 @@
     <section>
       <h2 class="section-title">Six Specialized Academic Writing Tools</h2>
       <p class="section-sub">
-        Built with structured AI evaluation, citation preservation, and transparent before-and-after
-        editing inside the Android workspace.
+        Built for high-burstiness natural prose, structured AI evaluation, citation lock, and
+        real-time Before/After comparison.
       </p>
 
       <div class="tools-grid">
         <article class="tool-card">
-          <span class="tool-tag">Fluency</span>
-          <h3>AI Humanizer</h3>
-          <p>
-            Rewrites stiff prose into natural human writing across Formal, Academic, Simple, and
-            Conversational styles while preserving technical terms and factual accuracy.
-          </p>
+          <div class="tool-accent" style="background: linear-gradient(90deg, #2563eb, #60a5fa);"></div>
+          <div class="tool-body">
+            <span class="tool-tag" style="background: #dbeafe; color: #2563eb;">Naturalize</span>
+            <h3>AI Humanizer</h3>
+            <p>
+              Features Deep Natural &amp; Academic Human modes that vary sentence rhythm, eliminate AI
+              clichés, run live Before/After pattern checks, and support 2-pass Deep Polish.
+            </p>
+          </div>
         </article>
 
         <article class="tool-card">
-          <span class="tool-tag">Transparency</span>
-          <h3>AI Content Analyzer</h3>
-          <p>
-            Evaluates linguistic cadence, highlights contributing passages, and explains statistical
-            uncertainty without ever claiming to prove authorship.
-          </p>
+          <div class="tool-accent" style="background: linear-gradient(90deg, #7c3aed, #a78bfa);"></div>
+          <div class="tool-body">
+            <span class="tool-tag" style="background: #ede9fe; color: #7c3aed;">AI Check</span>
+            <h3>AI Content Analyzer</h3>
+            <p>
+              Inspects burstiness, uniform cadence, and formulaic transitions with highlighted passages
+              and transparent probabilistic uncertainty explanations.
+            </p>
+          </div>
         </article>
 
         <article class="tool-card">
-          <span class="tool-tag">Restructuring</span>
-          <h3>Paraphrasing Tool</h3>
-          <p>
-            Restructures sentences and paragraphs cleanly in multiple modes while keeping domain
-            terminology, formulas, and original meaning intact.
-          </p>
+          <div class="tool-accent" style="background: linear-gradient(90deg, #4f46e5, #818cf8);"></div>
+          <div class="tool-body">
+            <span class="tool-tag" style="background: #e0e7ff; color: #4f46e5;">Rewrite</span>
+            <h3>Paraphrasing Tool</h3>
+            <p>
+              Includes Deep Rewrite, Fluency, Academic, Standard, Concise, and Expand modes while
+              keeping domain terminology, formulas, and citations intact.
+            </p>
+          </div>
         </article>
 
         <article class="tool-card">
-          <span class="tool-tag">Precision</span>
-          <h3>Grammar Checker</h3>
-          <p>
-            Detects spelling, punctuation, grammar, and sentence construction issues with itemized
-            before-and-after explanations.
-          </p>
+          <div class="tool-accent" style="background: linear-gradient(90deg, #059669, #34d399);"></div>
+          <div class="tool-body">
+            <span class="tool-tag" style="background: #d1fae5; color: #059669;">Copy Edit</span>
+            <h3>Grammar Checker</h3>
+            <p>
+              Detects spelling, punctuation, grammar, and sentence construction issues with itemized
+              before-and-after explanations.
+            </p>
+          </div>
         </article>
 
         <article class="tool-card">
-          <span class="tool-tag">Scholarship</span>
-          <h3>Academic Writing Improver</h3>
-          <p>
-            Strengthens scholarly tone, paragraph transitions, and coherence while preserving
-            citations and never fabricating references.
-          </p>
+          <div class="tool-accent" style="background: linear-gradient(90deg, #1e40af, #3b82f6);"></div>
+          <div class="tool-body">
+            <span class="tool-tag" style="background: #dbeafe; color: #1e40af;">Scholarly</span>
+            <h3>Academic Writing Improver</h3>
+            <p>
+              Strengthens scholarly tone, paragraph transitions, and coherence while preserving
+              citations verbatim and never fabricating references.
+            </p>
+          </div>
         </article>
 
         <article class="tool-card">
-          <span class="tool-tag">Synthesis</span>
-          <h3>Summarizer</h3>
-          <p>
-            Generates Short, Medium, or Detailed summaries that retain your thesis, main arguments,
-            and essential supporting evidence.
-          </p>
+          <div class="tool-accent" style="background: linear-gradient(90deg, #0d9488, #2dd4bf);"></div>
+          <div class="tool-body">
+            <span class="tool-tag" style="background: #ccfbf1; color: #0d9488;">Synthesis</span>
+            <h3>Summarizer</h3>
+            <p>
+              Generates Short, Medium, or Detailed summaries that retain your thesis, main arguments,
+              and essential supporting evidence.
+            </p>
+          </div>
         </article>
       </div>
     </section>
@@ -665,6 +861,21 @@
       }
       badge.textContent = 'APK Package Ready';
     })();
+
+    const copyBtn = document.getElementById('copyBrowserLinkBtn');
+    const copyNotice = document.getElementById('copyNotice');
+    const browserUrl = 'https://ais-pre-5srnfibr3ciy66cx4inrmk-88730786471.europe-west2.run.app';
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(browserUrl);
+        copyNotice.textContent = 'Browser link copied! Share it with anyone who prefers browser access.';
+        copyNotice.classList.add('visible');
+      } catch (_) {
+        copyNotice.textContent = `Copy this link: ${browserUrl}`;
+        copyNotice.classList.add('visible');
+      }
+    });
 
     let deferredPrompt = null;
     const installBtn = document.getElementById('installPwaBtn');

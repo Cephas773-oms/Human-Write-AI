@@ -47,6 +47,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.BrandBlue
+import com.example.ui.theme.BrandBlueLight
+import com.example.ui.theme.BrandPurple
 import com.example.ui.theme.DeepNavy
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SlateNavy
@@ -71,7 +73,7 @@ fun OnboardingRegistrationScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(DeepNavy, SlateNavy)))
+            .background(Brush.verticalGradient(listOf(DeepNavy, Color(0xFF1E1B4B), SlateNavy)))
             .safeDrawingPadding()
     ) {
         Card(
@@ -81,8 +83,15 @@ fun OnboardingRegistrationScreen(
                 .fillMaxWidth()
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 44.dp),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .background(Brush.horizontalGradient(listOf(BrandBlue, BrandPurple)))
+            )
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
@@ -101,11 +110,24 @@ fun OnboardingRegistrationScreen(
                             .size(56.dp)
                             .clip(RoundedCornerShape(14.dp))
                     )
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            color = BrandBlueLight,
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = "ACADEMIC WORKSPACE SETUP",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BrandBlue,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
