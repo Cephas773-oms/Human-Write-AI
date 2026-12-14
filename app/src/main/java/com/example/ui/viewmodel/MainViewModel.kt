@@ -298,7 +298,21 @@ class MainViewModel(
     }
 
     fun updateOutputText(newText: String) {
-        _workspace.update { it.copy(outputText = newText) }
+        _workspace.update { current ->
+            val refreshedQa = if (current.inputText.isNotBlank() &&
+                newText.isNotBlank() &&
+                current.selectedTool != WritingToolType.ANALYZER
+            ) {
+                TextQualityValidator.evaluateLocalQuality(
+                    original = current.inputText.trim(),
+                    rewritten = newText,
+                    toolType = current.selectedTool
+                )
+            } else {
+                current.qualityReport
+            }
+            current.copy(outputText = newText, qualityReport = refreshedQa)
+        }
     }
 
     fun setGrammarIssueAccepted(issueId: String, accept: Boolean) {
@@ -317,9 +331,17 @@ class MainViewModel(
                 if (issue.id == issueId) issue.copy(status = desiredStatus) else issue
             }
             val updatedReport = report.copy(correctedText = updatedOutput, issues = updatedIssues)
+            val refreshedQa = if (current.inputText.isNotBlank() && updatedOutput.isNotBlank()) {
+                TextQualityValidator.evaluateLocalQuality(
+                    original = current.inputText.trim(),
+                    rewritten = updatedOutput,
+                    toolType = WritingToolType.GRAMMAR
+                )
+            } else current.qualityReport
             current.copy(
                 outputText = updatedOutput,
                 grammarReport = updatedReport,
+                qualityReport = refreshedQa,
                 statusMessage = if (accept) "Applied ${target.category.lowercase()} suggestion." else "Reverted ${target.category.lowercase()} suggestion."
             )
         }
@@ -336,9 +358,17 @@ class MainViewModel(
                 }
                 issue.copy(status = desired)
             }
+            val refreshedQa = if (current.inputText.isNotBlank() && text.isNotBlank()) {
+                TextQualityValidator.evaluateLocalQuality(
+                    original = current.inputText.trim(),
+                    rewritten = text,
+                    toolType = WritingToolType.GRAMMAR
+                )
+            } else current.qualityReport
             current.copy(
                 outputText = text,
                 grammarReport = report.copy(correctedText = text, issues = updatedIssues),
+                qualityReport = refreshedQa,
                 statusMessage = if (accept) "All grammar & style suggestions accepted." else "All grammar & style suggestions reverted."
             )
         }
@@ -690,7 +720,7 @@ class MainViewModel(
 
         lastRequestTimestampMs = nowMs
         viewModelScope.launch {
-            val startedAtMs = System.currentTimeMillis()
+            val startedAtNs = System.nanoTime()
             val shouldVerify = currentState.autoVerifyNaturalness &&
                 (tool == WritingToolType.HUMANIZER || tool == WritingToolType.PARAPHRASER)
 
@@ -762,10 +792,11 @@ class MainViewModel(
                             }
 
                             // Optional 2-pass Deep Polish when enabled and residual score > 12%
+                            val initialAfter = afterMetrics
                             if (currentState.autoDeepPolish &&
-                                (afterMetrics == null || afterMetrics!!.aiLikelihoodScore > 12)
+                                (initialAfter == null || initialAfter.aiLikelihoodScore > 12)
                             ) {
-                                val currentScoreLabel = afterMetrics?.aiLikelihoodScore?.let { "$it%" } ?: "initial pass"
+                                val currentScoreLabel = initialAfter?.aiLikelihoodScore?.let { "$it%" } ?: "initial pass"
                                 _workspace.update {
                                     it.copy(statusMessage = "Running Deep Polish pass (from $currentScoreLabel)...")
                                 }
@@ -774,7 +805,7 @@ class MainViewModel(
                                         text = generatedChunk,
                                         style = style,
                                         intensity = intensity,
-                                        targetedSignals = afterMetrics?.remainingSignals.orEmpty(),
+                                        targetedSignals = initialAfter?.remainingSignals.orEmpty(),
                                         isDeepPass = true
                                     ) { partial ->
                                         _workspace.update { it.copy(outputText = partial) }
@@ -784,7 +815,7 @@ class MainViewModel(
                                         text = generatedChunk,
                                         style = style,
                                         intensity = intensity,
-                                        targetedSignals = afterMetrics?.remainingSignals.orEmpty(),
+                                        targetedSignals = initialAfter?.remainingSignals.orEmpty(),
                                         isDeepPass = true
                                     ) { partial ->
                                         val preview = reassembleScopedResult(currentState.paraphraseScope, scopeUnits, targetIdx, partial)
@@ -820,10 +851,10 @@ class MainViewModel(
                                 )
                             }
                         }
-                        if (afterMetrics != null) {
-                            aiScore = afterMetrics!!.aiLikelihoodScore
-                            confidenceExp = afterMetrics!!.summaryNote
-                            passages = afterMetrics!!.remainingSignals
+                        afterMetrics?.let { metrics ->
+                            aiScore = metrics.aiLikelihoodScore
+                            confidenceExp = metrics.summaryNote
+                            passages = metrics.remainingSignals
                         }
                     }
 
@@ -915,8 +946,10 @@ class MainViewModel(
                 )
 
                 val savedId = saveRes.getOrNull()
-                val elapsedSec = ((System.currentTimeMillis() - startedAtMs) / 100.0).toInt() / 10.0
-                val qaNote = if (qaReport?.autoRevised == true) " (QA auto-revised for fidelity)" else ""
+                val elapsedMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(1L)
+                val elapsedSec = ((elapsedMs / 10.0).toInt() / 100.0)
+                val qaWithTiming = qaReport?.copy(processingTimeMs = elapsedMs)
+                val qaNote = if (qaWithTiming?.autoRevised == true) " (QA auto-revised for fidelity)" else ""
                 _workspace.update {
                     it.copy(
                         activeDocumentId = savedId ?: it.activeDocumentId,
@@ -925,7 +958,7 @@ class MainViewModel(
                         isVerifyingScore = false,
                         beforePatternMetrics = beforeMetrics ?: it.beforePatternMetrics,
                         afterPatternMetrics = afterMetrics ?: it.afterPatternMetrics,
-                        qualityReport = qaReport,
+                        qualityReport = qaWithTiming,
                         lastLatencySeconds = elapsedSec,
                         statusMessage = if (saveRes.isSuccess) {
                             "${tool.displayName} complete in ${elapsedSec}s$qaNote & saved."
@@ -977,7 +1010,7 @@ class MainViewModel(
 
         lastRequestTimestampMs = nowMs
         viewModelScope.launch {
-            val startedAtMs = System.currentTimeMillis()
+            val startedAtNs = System.nanoTime()
             val (targetChunk, scopeUnits, targetIdx) = extractScopedTarget(
                 text,
                 currentState.paraphraseScope,
@@ -1014,7 +1047,8 @@ class MainViewModel(
                 val fullAlt = reassembleScopedResult(currentState.paraphraseScope, scopeUnits, targetIdx, verifiedChunk)
                 val nextAlternatives = (currentState.paraphraseAlternatives + fullAlt).distinct()
                 val newIdx = nextAlternatives.indexOf(fullAlt).coerceAtLeast(0)
-                val elapsedSec = ((System.currentTimeMillis() - startedAtMs) / 100.0).toInt() / 10.0
+                val elapsedMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(1L)
+                val elapsedSec = ((elapsedMs / 10.0).toInt() / 100.0)
 
                 val afterMetrics = if (currentState.autoVerifyNaturalness) {
                     aiRepository.quickPatternScore(verifiedChunk)
@@ -1043,7 +1077,7 @@ class MainViewModel(
                         paraphraseAlternatives = nextAlternatives,
                         activeAlternativeIndex = newIdx,
                         afterPatternMetrics = afterMetrics ?: it.afterPatternMetrics,
-                        qualityReport = qaReport,
+                        qualityReport = qaReport.copy(processingTimeMs = elapsedMs),
                         isProcessing = false,
                         lastLatencySeconds = elapsedSec,
                         statusMessage = "Alternative version ${newIdx + 1} ready in ${elapsedSec}s."
@@ -1088,9 +1122,9 @@ class MainViewModel(
             }
         }
 
-        lastRequestTimestampMs = System.currentTimeMillis()
+        lastRequestTimestampMs = System.nanoTime() / 1_000_000L
         viewModelScope.launch {
-            val startedAtMs = System.currentTimeMillis()
+            val startedAtNs = System.nanoTime()
             val signals = currentState.afterPatternMetrics?.remainingSignals.orEmpty()
             val style = currentState.selectedStyle
             val intensity = currentState.selectedIntensity
@@ -1157,7 +1191,8 @@ class MainViewModel(
                     currentProfile = profile
                 )
 
-                val elapsedSec = ((System.currentTimeMillis() - startedAtMs) / 100.0).toInt() / 10.0
+                val elapsedMs = ((System.nanoTime() - startedAtNs) / 1_000_000L).coerceAtLeast(1L)
+                val elapsedSec = ((elapsedMs / 10.0).toInt() / 100.0)
                 _workspace.update {
                     it.copy(
                         activeDocumentId = saveRes.getOrNull() ?: it.activeDocumentId,
@@ -1165,7 +1200,7 @@ class MainViewModel(
                         isProcessing = false,
                         isVerifyingScore = false,
                         afterPatternMetrics = afterMetrics ?: it.afterPatternMetrics,
-                        qualityReport = qaReport,
+                        qualityReport = qaReport.copy(processingTimeMs = elapsedMs),
                         lastLatencySeconds = elapsedSec,
                         statusMessage = "Deep refinement complete in ${elapsedSec}s."
                     )

@@ -822,6 +822,7 @@ class AiWritingRepository {
                 if (initialReport.unsupportedClaims.isNotEmpty()) add("Remove unsupported claims: ${initialReport.unsupportedClaims.joinToString("; ")}")
                 if (!initialReport.citationsPreserved) add("Preserve all original citations verbatim.")
                 if (!initialReport.numbersAndUnitsPreserved) add("Preserve all original numbers, units, and statistical results accurately.")
+                if (!initialReport.namesPreserved) add("Preserve all original proper names, authors, and entities accurately.")
                 if (!initialReport.technicalTermsPreserved) add("Keep all specialized technical terms intact.")
                 if (aiRevisionHint.isNotBlank()) add(aiRevisionHint)
             }.joinToString("\n- ")
@@ -847,7 +848,7 @@ class AiWritingRepository {
                 buf.toString().trim()
             }
 
-            if (revisedText.isBlank()) {
+            if (revisedText.isBlank() || revisedText == candidateOutput) {
                 candidateOutput to initialReport
             } else {
                 val rechecked = TextQualityValidator.evaluateLocalQuality(

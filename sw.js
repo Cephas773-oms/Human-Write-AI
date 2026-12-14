@@ -1,4 +1,4 @@
-const CACHE_NAME = 'humanwrite-portal-v6';
+const CACHE_NAME = 'humanwrite-portal-v7';
 const APP_SHELL_URLS = [
   './',
   './index.html',

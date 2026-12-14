@@ -326,13 +326,21 @@ data class QuickPatternMetrics(
 
 data class QualityAssuranceReport(
     val semanticSimilarityScore: Int,
+    val textChangedPercent: Int = 0,
+    val tokensAdded: Int = 0,
+    val tokensRemoved: Int = 0,
+    val tokensModified: Int = 0,
     val readabilityLevel: String,
     val citationsPreserved: Boolean,
     val technicalTermsPreserved: Boolean,
     val numbersAndUnitsPreserved: Boolean,
+    val namesPreserved: Boolean = true,
     val missingInformation: List<String> = emptyList(),
     val unsupportedClaims: List<String> = emptyList(),
     val repeatedExpressions: List<String> = emptyList(),
+    val meaningDriftWarning: String? = null,
+    val algorithmNote: String = "Text Changed % = token Levenshtein edits / max(tokens); Semantic Preservation = stemmed TF cosine + concept F1 + length & anchor retention.",
+    val processingTimeMs: Long = 0L,
     val passed: Boolean,
     val autoRevised: Boolean = false,
     val revisionSummary: String = ""

@@ -230,11 +230,94 @@ class WritingQualitySuiteTest {
         assertEquals(1, qaWithHallucination.unsupportedClaims.size)
 
         val diff = TextQualityValidator.computeWordDiff(
-            "The matrix stiffness was uniform across trials.",
-            "Matrix stiffness remained uniform across experimental trials."
+            "The old matrix stiffness was uniform across trials.",
+            "The matrix stiffness remained uniform across experimental trials."
         )
-        assertTrue(diff.any { it.operation == DiffOperation.REMOVED })
-        assertTrue(diff.any { it.operation == DiffOperation.ADDED })
+        assertTrue(diff.any { it.operation == DiffOperation.REMOVED && it.text.contains("old") })
+        assertTrue(diff.any { it.operation == DiffOperation.MODIFIED && it.text == "was" && it.replacementText == "remained" })
+        assertTrue(diff.any { it.operation == DiffOperation.ADDED && it.text.contains("experimental") })
         assertTrue(diff.any { it.operation == DiffOperation.EQUAL && it.text.contains("stiffness") })
     }
+
+    @Test
+    fun `identical input and output yields zero percent changed and 100 percent semantic similarity`() {
+        val sample =
+            "Dr. Elena Rostova at Johns Hopkins University measured 14.2 mg/dL across 120 trials (Rostova et al., 2024)."
+        val change = TextQualityValidator.computeTextChangeMetrics(sample, sample)
+        assertEquals(0, change.textChangedPercent)
+        assertEquals(0, change.addedTokens)
+        assertEquals(0, change.removedTokens)
+        assertEquals(0, change.modifiedTokens)
+
+        val qa = TextQualityValidator.evaluateLocalQuality(
+            original = sample,
+            rewritten = sample,
+            toolType = WritingToolType.PARAPHRASER
+        )
+        assertEquals(100, qa.semanticSimilarityScore)
+        assertEquals(0, qa.textChangedPercent)
+        assertTrue(qa.citationsPreserved)
+        assertTrue(qa.numbersAndUnitsPreserved)
+        assertTrue(qa.namesPreserved)
+        assertTrue(qa.passed)
+        assertTrue(qa.meaningDriftWarning == null)
+    }
+
+    @Test
+    fun `unrelated output produces genuinely low similarity without fake floor and triggers drift warning`() {
+        val unrelated = "Fresh sourdough bread bakes well at high oven steam during crisp autumn mornings."
+        val qa = TextQualityValidator.evaluateLocalQuality(
+            original = biomedicalCorpus,
+            rewritten = unrelated,
+            toolType = WritingToolType.HUMANIZER
+        )
+        assertTrue("Expected < 25% similarity for unrelated text, got ${qa.semanticSimilarityScore}", qa.semanticSimilarityScore < 25)
+        assertFalse(qa.passed)
+        assertTrue(qa.meaningDriftWarning != null)
+        assertTrue(qa.textChangedPercent >= 80)
+    }
+
+    @Test
+    fun `token levenshtein change percentage and proper name verification detect exact omissions`() {
+        val orig = "Dr. Elena Rostova at Stanford Lab reduced error rates by 18.5% across 40 trials."
+        val renamed = "An unnamed researcher reduced error rates by 18.5% across 40 trials."
+        val qa = TextQualityValidator.evaluateLocalQuality(
+            original = orig,
+            rewritten = renamed,
+            toolType = WritingToolType.HUMANIZER
+        )
+        assertFalse(qa.namesPreserved)
+        assertFalse(qa.passed)
+        assertTrue(qa.missingInformation.any { it.contains("Rostova") || it.contains("Stanford") })
+        assertTrue(qa.meaningDriftWarning != null)
+
+        // Exact token Levenshtein: 4 words, 1 substituted -> 25%
+        val exactMetrics = TextQualityValidator.computeTextChangeMetrics(
+            "alpha beta gamma delta",
+            "alpha omega gamma delta"
+        )
+        assertEquals(25, exactMetrics.textChangedPercent)
+        assertEquals(1, exactMetrics.modifiedTokens)
+        assertEquals(0, exactMetrics.addedTokens)
+        assertEquals(0, exactMetrics.removedTokens)
+    }
+
+    @Test
+    fun `general writing benchmark measures authentic transformation and preserves meaning`() {
+        val generalInput =
+            "Remote engineering teams often struggle with fragmented documentation across multiple chat channels. Establishing a single searchable handbook reduces onboarding delays and helps new hires solve common setup problems independently."
+        val generalRewrite =
+            "Distributed software teams frequently run into scattered documentation spread across chat threads. Maintaining one searchable team handbook shortens onboarding time and lets new engineers resolve routine setup issues on their own."
+
+        val qa = TextQualityValidator.evaluateLocalQuality(
+            original = generalInput,
+            rewritten = generalRewrite,
+            toolType = WritingToolType.HUMANIZER
+        )
+        assertTrue(qa.textChangedPercent in 30..90)
+        assertTrue(qa.semanticSimilarityScore >= 62)
+        assertTrue(qa.passed)
+        assertTrue(qa.meaningDriftWarning == null)
+    }
 }
+

@@ -169,10 +169,16 @@ class ExampleRobolectricTest {
             ),
             qualityReport = QualityAssuranceReport(
                 semanticSimilarityScore = 92,
+                textChangedPercent = 34,
+                tokensAdded = 2,
+                tokensRemoved = 1,
+                tokensModified = 3,
                 readabilityLevel = "University / Academic (Grade 12.1)",
                 citationsPreserved = true,
                 technicalTermsPreserved = true,
                 numbersAndUnitsPreserved = true,
+                namesPreserved = true,
+                processingTimeMs = 18L,
                 passed = true,
                 autoRevised = true,
                 revisionSummary = "Second-pass QA preserved citations, statistics, and meaning."
@@ -238,11 +244,17 @@ class ExampleRobolectricTest {
 
         listNode.performScrollToNode(hasTestTag("quality_assurance_card"))
         composeTestRule.onNodeWithTag("quality_assurance_card").assertIsDisplayed()
-        listNode.performScrollToNode(hasText("92% Meaning Preserved"))
-        composeTestRule.onNodeWithText("92% Meaning Preserved").assertIsDisplayed()
+        listNode.performScrollToNode(hasText("92% Semantic Similarity"))
+        composeTestRule.onNodeWithText("92% Semantic Similarity").assertIsDisplayed()
+        listNode.performScrollToNode(hasText("Names Intact"))
+        composeTestRule.onNodeWithText("Names Intact").assertIsDisplayed()
+
+        listNode.performScrollToNode(hasTestTag("transformation_metrics_card"))
+        composeTestRule.onNodeWithTag("transformation_metrics_card").assertIsDisplayed()
 
         listNode.performScrollToNode(hasTestTag("toggle_diff_highlights_chip"))
         composeTestRule.onNodeWithTag("toggle_diff_highlights_chip").performClick()
         assertEquals(false, diffToggledTo)
     }
 }
+

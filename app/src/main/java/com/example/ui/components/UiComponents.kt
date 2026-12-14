@@ -25,12 +25,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Language
@@ -126,18 +126,9 @@ fun formatTimestamp(timestamp: Timestamp?): String {
     return SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.US).format(date)
 }
 
-fun computeWordReshapePercent(originalText: String, improvedText: String): Int {
-    val origWords = originalText.lowercase()
-        .split(Regex("[^a-z0-9]+"))
-        .filter { it.length >= 3 }
-        .toSet()
-    val newWords = improvedText.lowercase()
-        .split(Regex("[^a-z0-9]+"))
-        .filter { it.length >= 3 }
-        .toSet()
-    if (origWords.isEmpty() || newWords.isEmpty()) return 0
-    val overlap = origWords.intersect(newWords).size.toFloat() / maxOf(origWords.size, newWords.size).toFloat()
-    return ((1f - overlap) * 100f).toInt().coerceIn(0, 100)
+private fun formatElapsedLabel(latencySeconds: Double): String {
+    val ms = (latencySeconds * 1000.0).toLong()
+    return if (ms < 1000L) "${ms.coerceAtLeast(1L)} ms" else String.format(Locale.US, "%.2fs", latencySeconds)
 }
 
 object WebPortalPrefs {
@@ -699,13 +690,47 @@ fun QualityAssuranceCard(
                 }
             }
 
+            if (!report.meaningDriftWarning.isNullOrBlank()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("qa_meaning_drift_warning")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.WarningAmber,
+                            contentDescription = "Meaning or factual drift warning",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = report.meaningDriftWarning,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 QaBadge(
-                    label = "${report.semanticSimilarityScore}% Meaning Preserved",
-                    ok = report.semanticSimilarityScore >= 65
+                    label = "${report.semanticSimilarityScore}% Semantic Similarity",
+                    ok = report.semanticSimilarityScore >= 62
+                )
+                QaBadge(
+                    label = "${report.textChangedPercent}% Text Changed",
+                    ok = true
                 )
                 QaBadge(label = report.readabilityLevel, ok = true)
                 QaBadge(
@@ -717,10 +742,21 @@ fun QualityAssuranceCard(
                     ok = report.numbersAndUnitsPreserved
                 )
                 QaBadge(
+                    label = if (report.namesPreserved) "Names Intact" else "Check Names",
+                    ok = report.namesPreserved
+                )
+                QaBadge(
                     label = if (report.technicalTermsPreserved) "Terms Preserved" else "Check Terminology",
                     ok = report.technicalTermsPreserved
                 )
             }
+
+            Text(
+                text = "+${report.tokensAdded} added • -${report.tokensRemoved} deleted • ~${report.tokensModified} modified" +
+                    if (report.processingTimeMs > 0L) " • Audit ${report.processingTimeMs} ms" else "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             if (report.revisionSummary.isNotBlank()) {
                 Text(
@@ -746,6 +782,14 @@ fun QualityAssuranceCard(
                 QaWarningBox(
                     title = "Repeated Expressions Remaining",
                     items = report.repeatedExpressions
+                )
+            }
+
+            if (report.algorithmNote.isNotBlank()) {
+                Text(
+                    text = report.algorithmNote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -814,13 +858,13 @@ fun BeforeAfterComparisonCard(
     var isEditingOutput by remember { mutableStateOf(false) }
     var localDiffEnabled by remember(showDiffHighlights) { mutableStateOf(showDiffHighlights) }
 
-    val reshapePercent = remember(originalText, improvedText) {
-        computeWordReshapePercent(originalText, improvedText)
+    val changeMetrics = remember(originalText, improvedText) {
+        if (originalText.isNotBlank() && improvedText.isNotBlank()) {
+            TextQualityValidator.computeTextChangeMetrics(originalText, improvedText)
+        } else null
     }
-    val diffSegments = remember(originalText, improvedText, localDiffEnabled) {
-        if (localDiffEnabled && originalText.isNotBlank() && improvedText.isNotBlank()) {
-            TextQualityValidator.computeWordDiff(originalText, improvedText)
-        } else emptyList()
+    val diffSegments = remember(changeMetrics, localDiffEnabled) {
+        if (localDiffEnabled && changeMetrics != null) changeMetrics.segments else emptyList()
     }
     val originalDiffAnnotated = remember(diffSegments, originalText, localDiffEnabled) {
         if (!localDiffEnabled || diffSegments.isEmpty()) null else buildOriginalDiffText(diffSegments)
@@ -847,7 +891,7 @@ fun BeforeAfterComparisonCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.CompareArrows,
+                        imageVector = Icons.AutoMirrored.Filled.CompareArrows,
                         contentDescription = null,
                         tint = BrandPurple,
                         modifier = Modifier.size(20.dp)
@@ -911,18 +955,108 @@ fun BeforeAfterComparisonCard(
                 }
             }
 
-            // Before vs After AI-Pattern Meter & Performance Telemetry
-            if (isVerifyingScore || beforePatternMetrics != null || afterPatternMetrics != null || latencySeconds != null) {
+            // 1. Deterministic Text Transformation Metrics (Measured)
+            if (changeMetrics != null || latencySeconds != null) {
+                Surface(
+                    color = BrandBlueLight.copy(alpha = 0.28f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, BrandBlue.copy(alpha = 0.28f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("transformation_metrics_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Text Transformation Metrics (Measured)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = BrandBlue,
+                            fontWeight = FontWeight.Bold
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (changeMetrics != null) {
+                                Surface(color = BrandPurpleLight, shape = RoundedCornerShape(999.dp)) {
+                                    Text(
+                                        text = "${changeMetrics.textChangedPercent}% Text Changed",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BrandPurple,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(color = SuccessGreenBg, shape = RoundedCornerShape(999.dp)) {
+                                    Text(
+                                        text = "+${changeMetrics.addedTokens} Added",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = SuccessGreen,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(color = Color(0xFFFEE2E2), shape = RoundedCornerShape(999.dp)) {
+                                    Text(
+                                        text = "-${changeMetrics.removedTokens} Deleted",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF991B1B),
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Surface(color = Color(0xFFEDE9FE), shape = RoundedCornerShape(999.dp)) {
+                                    Text(
+                                        text = "~${changeMetrics.modifiedTokens} Modified",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF5B21B6),
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            if (latencySeconds != null && latencySeconds > 0.0) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                ) {
+                                    Text(
+                                        text = "Time: ${formatElapsedLabel(latencySeconds)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Probabilistic Linguistic Pattern Estimate (Advisory Only)
+            if (isVerifyingScore || beforePatternMetrics != null || afterPatternMetrics != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("linguistic_pattern_estimate_card")
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Text(
+                            text = "Linguistic Pattern Estimate — Advisory Only",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -991,36 +1125,6 @@ fun BeforeAfterComparisonCard(
                                     }
                                 }
                             }
-
-                            if (reshapePercent > 0) {
-                                Surface(
-                                    color = BrandPurpleLight,
-                                    shape = RoundedCornerShape(999.dp)
-                                ) {
-                                    Text(
-                                        text = "$reshapePercent% vocabulary reshaped",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = BrandPurple,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-
-                            if (latencySeconds != null) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                                ) {
-                                    Text(
-                                        text = "${latencySeconds}s",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
                         }
 
                         if (afterPatternMetrics != null && afterPatternMetrics.summaryNote.isNotBlank()) {
@@ -1078,9 +1182,44 @@ fun BeforeAfterComparisonCard(
                         }
 
                         Text(
-                            text = "Probabilistic stylistic signal (burstiness & phrasing) — linguistic metrics never prove human or AI authorship.",
+                            text = "Probabilistic stylistic estimate based on burstiness and phrasing — never guarantees 0% AI detection and cannot prove human or AI authorship.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (localDiffEnabled && diffSegments.isNotEmpty() && !isEditingOutput) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Surface(color = Color(0xFFDCFCE7), shape = RoundedCornerShape(6.dp)) {
+                        Text(
+                            text = "Additions",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF065F46),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Surface(color = Color(0xFFFEE2E2), shape = RoundedCornerShape(6.dp)) {
+                        Text(
+                            text = "Deletions",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF991B1B),
+                            textDecoration = TextDecoration.LineThrough,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Surface(color = Color(0xFFEDE9FE), shape = RoundedCornerShape(6.dp)) {
+                        Text(
+                            text = "Modifications",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF5B21B6),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
                 }
@@ -1203,6 +1342,17 @@ private fun buildOriginalDiffText(segments: List<TextDiffSegment>): AnnotatedStr
                     append(seg.text)
                 }
             }
+            DiffOperation.MODIFIED -> {
+                withStyle(
+                    SpanStyle(
+                        background = Color(0xFFFEF3C7),
+                        color = Color(0xFF92400E),
+                        textDecoration = TextDecoration.LineThrough
+                    )
+                ) {
+                    append(seg.text)
+                }
+            }
             DiffOperation.ADDED -> Unit
         }
     }
@@ -1221,6 +1371,17 @@ private fun buildImprovedDiffText(segments: List<TextDiffSegment>): AnnotatedStr
                     )
                 ) {
                     append(seg.text)
+                }
+            }
+            DiffOperation.MODIFIED -> {
+                withStyle(
+                    SpanStyle(
+                        background = Color(0xFFEDE9FE),
+                        color = Color(0xFF5B21B6),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                ) {
+                    append(seg.replacementText.ifEmpty { seg.text })
                 }
             }
             DiffOperation.REMOVED -> Unit

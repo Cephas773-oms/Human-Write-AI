@@ -481,6 +481,70 @@
       border-radius: 4px;
     }
 
+    span.diff-mod-old {
+      background: #fef3c7;
+      color: #92400e;
+      text-decoration: line-through;
+      padding: 1px 3px;
+      border-radius: 4px;
+    }
+
+    span.diff-mod-new {
+      background: #ede9fe;
+      color: #5b21b6;
+      font-weight: 600;
+      padding: 1px 3px;
+      border-radius: 4px;
+    }
+
+    .diff-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--slate-700);
+    }
+
+    .metrics-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .metrics-group {
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--slate-200);
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .metrics-group.measured {
+      background: #f5f8ff;
+      border-color: #bfdbfe;
+    }
+
+    .metrics-group.advisory {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    .metrics-group-title {
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-700);
+    }
+
+    .metrics-group.measured .metrics-group-title {
+      color: var(--blue-600);
+    }
+
     .qa-card {
       background: #f8fafc;
       border: 1px solid #cbd5e1;
@@ -492,6 +556,16 @@
     }
     .qa-card.passed { border-color: #6ee7b7; background: #ecfdf5; }
     .qa-card.warn { border-color: #fcd34d; background: #fffbeb; }
+
+    .qa-drift-warning {
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
 
     .suggestion-card {
       padding: 12px 14px;
@@ -758,7 +832,7 @@
           </div>
 
           <div id="paraphraseAltBar" class="chips" style="display: none;"></div>
-          <div id="telemetryStrip" class="metrics-strip"></div>
+          <div id="telemetryStrip" class="metrics-stack"></div>
           <div id="qaPanel" class="qa-card" style="display: none;"></div>
           <div id="academicPanel" class="signal-list" style="display: none;"></div>
 
@@ -771,6 +845,14 @@
               </div>
             </div>
             <div id="grammarIssuesList" class="signal-list"></div>
+          </div>
+
+          <div id="diffLegendBar" class="diff-legend" style="display: none;">
+            <ins class="diff-add">Additions</ins>
+            <del class="diff-del">Deletions</del>
+            <span class="diff-mod-old">Old Phrase</span>
+            <span>&rarr;</span>
+            <span class="diff-mod-new">Modified Phrase</span>
           </div>
 
           <div id="compareContainer" class="compare-grid" style="display: none;">
@@ -1039,6 +1121,9 @@
       isRunning: false,
       lastBeforeMetrics: null,
       lastAfterMetrics: null,
+      lastExtraNotes: [],
+      lastAcademicExtra: null,
+      lastElapsedMs: 0,
       user: null,
       isAdmin: false,
       systemSettings: null
@@ -1076,6 +1161,7 @@
     const grammarSummaryHeadingEl = document.getElementById('grammarSummaryHeading');
     const grammarIssuesListEl = document.getElementById('grammarIssuesList');
     const paraphraseAltBarEl = document.getElementById('paraphraseAltBar');
+    const diffLegendBarEl = document.getElementById('diffLegendBar');
     const compareContainer = document.getElementById('compareContainer');
     const analyzerContainer = document.getElementById('analyzerContainer');
     const beforePaneBody = document.getElementById('beforePaneBody');
@@ -1747,58 +1833,348 @@
       return picked.join(' ');
     }
 
-    // --- 7. Quality Assurance Second Pass & Word-Level Diff ---
+    // --- 7. Quality Assurance Second Pass, Real Semantic Similarity & Token Levenshtein Diff ---
+    const QA_STOP_WORDS = new Set([
+      'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by',
+      'is', 'are', 'was', 'were', 'be', 'been', 'being', 'this', 'that', 'these', 'those', 'it',
+      'its', 'as', 'from', 'which', 'who', 'whom', 'their', 'there', 'have', 'has', 'had', 'can',
+      'could', 'will', 'would', 'may', 'might', 'must', 'should', 'into', 'over', 'under', 'than',
+      'then', 'also', 'such', 'very', 'more', 'most', 'some', 'many', 'all', 'not', 'no', 'only'
+    ]);
+
+    const NON_NAME_CAPS = new Set([
+      'The', 'This', 'That', 'These', 'Those', 'However', 'Moreover', 'Furthermore', 'Additionally',
+      'Consequently', 'Therefore', 'Although', 'Because', 'Since', 'While', 'When', 'Where',
+      'First', 'Second', 'Third', 'Finally', 'Overall', 'Taken', 'Instead', 'Meanwhile', 'Notably',
+      'Table', 'Figure', 'Section', 'Chapter', 'Method', 'Methods', 'Results', 'Discussion',
+      'Introduction', 'Conclusion', 'Abstract', 'January', 'February', 'March', 'April', 'May',
+      'June', 'July', 'August', 'September', 'October', 'November', 'December', 'Monday', 'Tuesday',
+      'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'University', 'Institute',
+      'Department', 'College', 'School', 'Center', 'Laboratory', 'Journal', 'Association', 'Organization'
+    ]);
+
+    const TECH_ROOT_HINT_RE = /(?:omics|genic|pathy|metric|scopy|lysis|phoresis|nucleotide|peptide|biomedical|bioinformatic|algorithm|phosphoryl|transcriptom|methylation|polymerase|microbiome|biocompatible|cytokine|scaffold|spectroscopy|hydrogel|proliferat|angiogen|chitosan|seq|assay|protein|genome|cellular|matrix)/i;
+
+    const SYNONYM_ROOT_MAP = {
+      utilize: 'use', utilizing: 'use', utilized: 'use', usage: 'use', apply: 'use',
+      demonstrate: 'show', demonstrated: 'show', indicate: 'show', indicated: 'show',
+      reveal: 'show', revealed: 'show', illustrate: 'show',
+      examine: 'analyze', examining: 'analyze', investigate: 'analyze', assess: 'analyze', evaluate: 'analyze',
+      obtain: 'get', acquire: 'get', gain: 'get',
+      substantial: 'significant', considerable: 'significant', notable: 'significant', major: 'significant',
+      decrease: 'reduce', decreased: 'reduce', drop: 'reduce', dropped: 'reduce', decline: 'reduce', lower: 'reduce', shorten: 'reduce', shortens: 'reduce',
+      increase: 'grow', increased: 'grow', elevate: 'grow', elevated: 'grow', rise: 'grow', raise: 'grow',
+      maintain: 'keep', maintained: 'keep', maintaining: 'keep', sustain: 'keep', sustained: 'keep', preserve: 'keep', retained: 'keep', establish: 'keep', establishing: 'keep',
+      support: 'help', supported: 'help', facilitate: 'help', assist: 'help', foster: 'help', fostering: 'help', cultivate: 'help', cultivating: 'help',
+      alter: 'change', altered: 'change', modify: 'change', modified: 'change', shift: 'change',
+      scaffold: 'matrix', scaffolds: 'matrix', matrices: 'matrix',
+      experiment: 'trial', experiments: 'trial', trials: 'trial', study: 'trial', studies: 'trial',
+      participant: 'subject', participants: 'subject', student: 'learner', students: 'learner', learners: 'learner',
+      outcome: 'result', outcomes: 'result', finding: 'result', findings: 'result', results: 'result',
+      unambiguous: 'clear', lucid: 'clear', transparent: 'clear', concise: 'brief',
+      university: 'university', universities: 'university', institution: 'university', institutions: 'university',
+      software: 'system', system: 'system', systems: 'system', platform: 'system',
+      curricula: 'curriculum', curriculum: 'curriculum', course: 'curriculum', courses: 'curriculum',
+      reliance: 'rely', rely: 'rely', relying: 'rely', depend: 'rely',
+      undermine: 'weaken', undermining: 'weaken', weaken: 'weaken', erode: 'weaken',
+      instruction: 'coach', instructor: 'coach', instructors: 'coach', coaching: 'coach', teaching: 'coach',
+      hybrid: 'hybrid', blended: 'hybrid', pedagogical: 'teaching', practice: 'model', practices: 'model', model: 'model', models: 'model',
+      essential: 'vital', vital: 'vital', crucial: 'vital', authentic: 'independent', independent: 'independent',
+      remote: 'remote', distributed: 'remote', engineering: 'software', engineer: 'engineer', engineers: 'engineer', hire: 'engineer', hires: 'engineer',
+      often: 'often', frequently: 'often', struggle: 'struggle', fragmented: 'scatter', scattered: 'scatter',
+      channel: 'thread', channels: 'thread', thread: 'thread', threads: 'thread', multiple: 'multiple', spread: 'across',
+      single: 'single', one: 'single', delay: 'delay', delays: 'delay', time: 'delay',
+      solve: 'solve', resolve: 'solve', problem: 'issue', problems: 'issue', issue: 'issue', issues: 'issue',
+      common: 'common', routine: 'common', independently: 'independent', own: 'independent',
+      embed: 'integrate', embedding: 'integrate', integrate: 'integrate', integrating: 'integrate'
+    };
+
+    function lightStem(word) {
+      if (word.length <= 4) return word;
+      if (word.endsWith('ations') && word.length > 7) return word.slice(0, -6);
+      if (word.endsWith('ation') && word.length > 6) return word.slice(0, -5);
+      if (word.endsWith('ments') && word.length > 6) return word.slice(0, -5);
+      if (word.endsWith('ment') && word.length > 5) return word.slice(0, -4);
+      if (word.endsWith('ities') && word.length > 6) return word.slice(0, -5) + 'y';
+      if (word.endsWith('ing') && word.length > 5) return word.slice(0, -3);
+      if (word.endsWith('ies') && word.length > 4) return word.slice(0, -3) + 'y';
+      if (word.endsWith('ed') && word.length > 4) return word.slice(0, -2);
+      if (word.endsWith('ly') && word.length > 4) return word.slice(0, -2);
+      if (word.endsWith('es') && word.length > 4) return word.slice(0, -2);
+      if (word.endsWith('s') && !word.endsWith('ss') && word.length > 3) return word.slice(0, -1);
+      return word;
+    }
+
+    function canonicalConceptTokens(text) {
+      return text
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length >= 3 && !QA_STOP_WORDS.has(w))
+        .map((w) => {
+          const direct = SYNONYM_ROOT_MAP[w];
+          if (direct) return direct;
+          const stemmed = lightStem(w);
+          return SYNONYM_ROOT_MAP[stemmed] || stemmed;
+        });
+    }
+
+    function charNGrams(tokens, n = 4) {
+      const grams = [];
+      tokens.forEach((tok) => {
+        if (tok.length <= n) {
+          grams.push(tok);
+        } else {
+          for (let i = 0; i <= tok.length - n; i++) {
+            grams.push(tok.slice(i, i + n));
+          }
+        }
+      });
+      return grams;
+    }
+
+    function cosineSimilarity(tokensA, tokensB) {
+      if (!tokensA.length || !tokensB.length) return 0;
+      const freqA = new Map();
+      const freqB = new Map();
+      tokensA.forEach((t) => freqA.set(t, (freqA.get(t) || 0) + 1));
+      tokensB.forEach((t) => freqB.set(t, (freqB.get(t) || 0) + 1));
+      let dot = 0;
+      let magA = 0;
+      let magB = 0;
+      freqA.forEach((v, k) => {
+        magA += v * v;
+        if (freqB.has(k)) dot += v * freqB.get(k);
+      });
+      freqB.forEach((v) => { magB += v * v; });
+      const denom = Math.sqrt(magA) * Math.sqrt(magB);
+      return denom <= 0 ? 0 : Math.max(0, Math.min(1, dot / denom));
+    }
+
+    function extractCitations(text) {
+      const m = text.match(
+        /\([A-Z][A-Za-zÀ-ÖØ-öø-ÿ.\s,&'-]+,\s*\d{4}[a-z]?(?:,\s*pp?\.\s*\d+(?:[-–]\d+)?)?\)|\[\d+(?:\s*[-–,]\s*\d+)*\]|https?:\/\/doi\.org\/\S+|\b10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+/g
+      ) || [];
+      return [...new Set(m.map((x) => x.trim()))];
+    }
+
+    function extractNumbersAndUnits(text) {
+      const m = text.match(
+        /\b(?:[pnrR]\s*[<>=≤≥]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:%|mg\/dL|mg\/L|mmol\/L|µM|mM|kg|mg|µg|ng|mL|L|mmHg|kHz|MHz|GHz|ms|ns|°C|°F|K|bp|kb|Mb|Gb|nm|µm|mm|cm|m|Hz|V|mV|W|kW|mol|CFU|min|hr|hrs|days|weeks|months|years)?)\b/g
+      ) || [];
+      return [...new Set(m.map((x) => x.trim().replace(/\s+/g, ' ')).filter((x) => /\d/.test(x)))];
+    }
+
+    function extractProperNames(text) {
+      const results = new Set();
+      const titled = text.match(/\b(?:Dr\.|Prof\.|Mr\.|Ms\.|Mrs\.)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*/g) || [];
+      titled.forEach((n) => results.add(n.trim()));
+
+      const multi = text.match(/\b[A-Z][a-z]{2,}(?:\s+(?:of|and|for|the|de|van|von)\s+[A-Z][a-z]{2,}|\s+[A-Z][a-z]{2,})+\b/g) || [];
+      multi.forEach((n) => {
+        const parts = n.trim().split(/\s+/);
+        if (!parts.every((p) => NON_NAME_CAPS.has(p))) results.add(n.trim());
+      });
+
+      const singles = text.matchAll(/\b[A-Z][a-z]{3,}\b/g);
+      for (const m of singles) {
+        const idx = m.index ?? 0;
+        const word = m[0];
+        if (NON_NAME_CAPS.has(word) || /^[A-Z]{2,}$/.test(word)) continue;
+        const pre = text.slice(0, idx);
+        const atBoundary = idx === 0 || /(?:[.!?]\s+|\n\s*)$/.test(pre);
+        if (!atBoundary) results.add(word);
+      }
+      const list = [...results];
+      return list.filter((item) => !list.some((other) => other !== item && other.length > item.length && other.includes(item)));
+    }
+
+    function extractTechnicalTerms(text) {
+      const acronyms = (text.match(/\b[A-Z]{2,}(?:-\d+)?\b/g) || []).filter(
+        (x) => !['US', 'UK', 'AI', 'OK', 'AM', 'PM', 'ID'].includes(x)
+      );
+      const hyphenated = (text.match(/\b[A-Za-z0-9]{2,}(?:-[A-Za-z0-9]{2,})+\b/g) || [])
+        .filter((tok) => /\d/.test(tok) || /[A-Z]/.test(tok) || TECH_ROOT_HINT_RE.test(tok))
+        .map((x) => x.toLowerCase());
+      const specialized = (
+        text.match(
+          /\b[A-Za-z]*(?:omics|genic|pathy|metric|scopy|lysis|phoresis|nucleotide|peptide|biomedical|bioinformatic|algorithm|phosphoryl|transcriptom|methylation|polymerase|microbiome|biocompatible|cytokine|scaffold|spectroscopy|hydrogel|proliferat|angiogen)[A-Za-z]*\b/gi
+        ) || []
+      ).map((x) => x.toLowerCase());
+      return [...new Set([...acronyms, ...hyphenated, ...specialized])];
+    }
+
     function extractProtectedFidelityTokens(text) {
-      const citations = text.match(/\([A-Z][A-Za-zÀ-ÖØ-öø-ÿ.\s,&'-]+,\s*\d{4}[a-z]?(?:,\s*pp?\.\s*\d+(?:[-–]\d+)?)?\)|\[\d+(?:\s*[-–,]\s*\d+)*\]|10\.\d{4,9}\/\S+/g) || [];
-      const numbers = text.match(/\b\d+(?:\.\d+)?(?:\s*(?:%|mg\/dL|mg\/L|mmol\/L|µM|mM|kg|mg|µg|mL|mmHg|kHz|ms|°C))?/g) || [];
-      const acronyms = (text.match(/\b[A-Z]{2,}(?:-\d+)?\b/g) || []).filter((x) => !['US', 'UK', 'AI', 'OK'].includes(x));
       return {
-        citations: [...new Set(citations)],
-        numbers: [...new Set(numbers)],
-        acronyms: [...new Set(acronyms)]
+        citations: extractCitations(text),
+        numbers: extractNumbersAndUnits(text),
+        names: extractProperNames(text),
+        acronyms: extractTechnicalTerms(text)
       };
     }
 
-    function runQualityAssurancePass(originalText, candidateOutput, toolType) {
-      const isSummary = toolType === 'SUMMARIZER';
-      const tokens = extractProtectedFidelityTokens(originalText);
-      const missingCitations = isSummary ? [] : tokens.citations.filter((c) => !candidateOutput.includes(c));
-      const missingNumbers = isSummary ? [] : tokens.numbers.filter((n) => !candidateOutput.includes(n));
-      const missingTerms = isSummary ? [] : tokens.acronyms.filter((t) => !candidateOutput.includes(t));
+    function numberMatches(haystack, needle) {
+      const esc = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (new RegExp(`(?<!\\d)${esc}(?!\\d)`, 'i').test(haystack)) return true;
+      return haystack.replace(/\s+/g, '').toLowerCase().includes(needle.replace(/\s+/g, '').toLowerCase());
+    }
 
-      const a = new Set(originalText.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
-      const b = new Set(candidateOutput.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
+    function findRepeatedExpressions(text) {
+      const words = text.toLowerCase().split(/[^a-z0-9'-]+/).filter(Boolean);
+      if (words.length < 6) return [];
+      const counts = new Map();
+      for (let i = 0; i <= words.length - 3; i++) {
+        const tri = [words[i], words[i + 1], words[i + 2]];
+        if (tri.every((w) => QA_STOP_WORDS.has(w))) continue;
+        const phrase = tri.join(' ');
+        counts.set(phrase, (counts.get(phrase) || 0) + 1);
+      }
+      const repeated = [...counts.entries()]
+        .filter(([, c]) => c >= 3)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([p, c]) => `"${p}" (${c}x)`);
+
+      const sents = splitSentences(text);
+      const openers = new Map();
+      sents.forEach((s) => {
+        const first = (s.match(/^[A-Za-z]+/) || [''])[0].toLowerCase();
+        if (first) openers.set(first, (openers.get(first) || 0) + 1);
+      });
+      if (sents.length >= 4) {
+        openers.forEach((c, w) => {
+          if (c >= 3) repeated.push(`Sentence opener "${w}" (${c}x)`);
+        });
+      }
+      return [...new Set(repeated)];
+    }
+
+    function estimateReadability(text) {
+      const words = countWords(text);
+      const sents = Math.max(1, splitSentences(text).length);
+      const avgWordsPerSent = words / sents;
+      const avgCharsPerWord = text.replace(/\s+/g, '').length / Math.max(1, words);
+      if (avgCharsPerWord >= 5.5 || avgWordsPerSent >= 21.0) return 'Scholarly / Technical';
+      if (avgCharsPerWord >= 4.7 || avgWordsPerSent >= 15.0) return 'College / Standard';
+      return 'Clear / Accessible';
+    }
+
+    function estimateSemanticSimilarity(original, rewritten, isSummary = false) {
+      const origStems = canonicalConceptTokens(original);
+      const revStems = canonicalConceptTokens(rewritten);
+      if (!origStems.length || !revStems.length) return 0;
+
+      const cosine = cosineSimilarity(origStems, revStems);
+      const subwordCosine = cosineSimilarity(charNGrams(origStems, 4), charNGrams(revStems, 4));
+      const origSet = new Set(origStems);
+      const revSet = new Set(revStems);
       let shared = 0;
-      a.forEach((w) => { if (b.has(w)) shared++; });
-      const ratio = a.size && b.size ? shared / (isSummary ? b.size : Math.max(a.size, b.size)) : 0;
-      const semanticSimilarity = Math.min(99, Math.max(45, Math.round((isSummary ? 58 + ratio * 42 : 48 + ratio * 52))));
+      origSet.forEach((t) => { if (revSet.has(t)) shared++; });
 
-      let finalOutput = candidateOutput;
-      let autoRevised = false;
-      if (!isSummary && (missingCitations.length || missingNumbers.length)) {
-        autoRevised = true;
-        // Fallback safety preservation: restore missing protected citations gently if dropped
-        finalOutput = missingCitations.length
-          ? `${candidateOutput} [Preserved references: ${missingCitations.join(', ')}]`
-          : candidateOutput;
+      const recall = shared / origSet.size;
+      const precision = shared / revSet.size;
+      const f1 = (recall + precision) === 0 ? 0 : (2 * recall * precision) / (recall + precision);
+
+      const origWc = Math.max(1, countWords(original));
+      const revWc = Math.max(1, countWords(rewritten));
+      const rawLengthBalance = Math.min(origWc, revWc) / Math.max(origWc, revWc);
+      const gatedLengthBalance = rawLengthBalance * Math.max(cosine, subwordCosine);
+
+      const citations = extractCitations(original);
+      const numbers = extractNumbersAndUnits(original);
+      const names = extractProperNames(original);
+      const terms = extractTechnicalTerms(original);
+
+      if (isSummary) {
+        const origFreq = new Map();
+        origStems.forEach((t) => origFreq.set(t, (origFreq.get(t) || 0) + 1));
+        const topKeys = [...origFreq.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, Math.max(5, Math.floor(origSet.size / 3)))
+          .map(([k]) => k);
+        const keyCov = topKeys.length
+          ? topKeys.filter((k) => revSet.has(k)).length / topKeys.length
+          : precision;
+        const revNumbers = extractNumbersAndUnits(rewritten);
+        const revCitations = extractCitations(rewritten);
+        const anchorGround = (!revNumbers.length && !revCitations.length) ? 1.0 : (
+          (revNumbers.filter((rn) => numbers.some((on) => numberMatches(rn, on) || numberMatches(on, rn))).length +
+           revCitations.filter((rc) => citations.some((oc) => oc.toLowerCase() === rc.toLowerCase())).length) /
+          (revNumbers.length + revCitations.length)
+        );
+        return Math.max(0, Math.min(100, Math.round((0.55 * precision + 0.25 * keyCov + 0.20 * anchorGround) * 100)));
       }
 
-      const missingInfo = [
-        ...missingCitations.map((c) => `Citation: ${c}`),
-        ...missingNumbers.map((n) => `Number/Value: ${n}`),
-        ...missingTerms.map((t) => `Term: ${t}`)
-      ];
+      const revLower = rewritten.toLowerCase();
+      const anchorChecks = [];
+      citations.forEach((c) => anchorChecks.push(revLower.includes(c.toLowerCase())));
+      numbers.forEach((n) => anchorChecks.push(numberMatches(rewritten, n)));
+      names.forEach((n) => anchorChecks.push(revLower.includes(n.toLowerCase())));
+      terms.forEach((t) => anchorChecks.push(revLower.includes(t.toLowerCase())));
 
-      return {
-        finalOutput,
-        semanticSimilarity,
-        citationsPreserved: missingCitations.length === 0,
-        numbersPreserved: missingNumbers.length === 0,
-        termsPreserved: missingTerms.length === 0,
-        missingInfo,
-        autoRevised,
-        passed: missingInfo.length === 0 && semanticSimilarity >= 65
-      };
+      const score = anchorChecks.length
+        ? (0.45 * cosine + 0.20 * subwordCosine + 0.15 * f1 + 0.05 * gatedLengthBalance + 0.15 * (anchorChecks.filter(Boolean).length / anchorChecks.length)) * 100
+        : (0.55 * cosine + 0.25 * subwordCosine + 0.15 * f1 + 0.05 * gatedLengthBalance) * 100;
+      return Math.max(0, Math.min(100, Math.round(score)));
+    }
+
+    function tokenLevenshteinDistance(origTokens, revTokens) {
+      const n = origTokens.length;
+      const m = revTokens.length;
+      if (n === 0) return m;
+      if (m === 0) return n;
+      if (n * m > 160000) {
+        const a = new Set(origTokens);
+        const b = new Set(revTokens);
+        let common = 0;
+        a.forEach((t) => { if (b.has(t)) common++; });
+        return Math.max(n, m) - common;
+      }
+      let prev = new Int32Array(m + 1);
+      let curr = new Int32Array(m + 1);
+      for (let j = 0; j <= m; j++) prev[j] = j;
+      for (let i = 1; i <= n; i++) {
+        curr[0] = i;
+        for (let j = 1; j <= m; j++) {
+          const cost = origTokens[i - 1] === revTokens[j - 1] ? 0 : 1;
+          curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+        }
+        const tmp = prev;
+        prev = curr;
+        curr = tmp;
+      }
+      return prev[m];
+    }
+
+    function promoteModifications(rawSegs) {
+      const result = [];
+      let idx = 0;
+      while (idx < rawSegs.length) {
+        const cur = rawSegs[idx];
+        if (cur.op === 'DEL' && cur.text.trim().length > 0) {
+          const removed = [];
+          const added = [];
+          let k = idx;
+          while (k < rawSegs.length && (rawSegs[k].op === 'DEL' || rawSegs[k].op === 'ADD')) {
+            if (rawSegs[k].op === 'DEL') removed.push(rawSegs[k]);
+            else added.push(rawSegs[k]);
+            k++;
+          }
+          const removedNonWs = removed.filter((s) => s.text.trim().length > 0);
+          const addedNonWs = added.filter((s) => s.text.trim().length > 0);
+          if (removedNonWs.length > 0 && addedNonWs.length > 0) {
+            result.push({
+              op: 'MOD',
+              text: removed.map((s) => s.text).join(''),
+              replacement: added.map((s) => s.text).join('')
+            });
+            idx = k;
+            continue;
+          }
+        }
+        result.push(cur);
+        idx++;
+      }
+      return result;
     }
 
     function computeWordDiff(orig, next) {
@@ -1806,7 +2182,7 @@
       const a = tok(orig);
       const b = tok(next);
       if (a.length * b.length > 90000) {
-        return [{ op: 'DEL', text: orig }, { op: 'EQ', text: ' ' }, { op: 'ADD', text: next }];
+        return [{ op: 'MOD', text: orig, replacement: next }];
       }
       const n = a.length;
       const m = b.length;
@@ -1825,17 +2201,121 @@
       }
       while (i < n) res.push({ op: 'DEL', text: a[i++] });
       while (j < m) res.push({ op: 'ADD', text: b[j++] });
-      return res;
+      return promoteModifications(res);
+    }
+
+    function computeTextChangeMetrics(originalText, revisedText) {
+      const origTokens = originalText.trim() ? originalText.trim().split(/\s+/).filter(Boolean) : [];
+      const revTokens = revisedText.trim() ? revisedText.trim().split(/\s+/).filter(Boolean) : [];
+      const segments = computeWordDiff(originalText, revisedText);
+      const addedTokens = segments.filter((s) => s.op === 'ADD' && s.text.trim().length > 0).length;
+      const removedTokens = segments.filter((s) => s.op === 'DEL' && s.text.trim().length > 0).length;
+      const modifiedTokens = segments.filter((s) => s.op === 'MOD' && s.text.trim().length > 0).length;
+
+      let textChangedPercent = 0;
+      if (origTokens.length || revTokens.length) {
+        const sameExact = origTokens.length === revTokens.length && origTokens.every((t, idx) => t === revTokens[idx]);
+        if (!sameExact) {
+          const dist = tokenLevenshteinDistance(origTokens, revTokens);
+          textChangedPercent = Math.max(0, Math.min(100, Math.round((dist / Math.max(origTokens.length, revTokens.length, 1)) * 100)));
+        }
+      }
+      return { textChangedPercent, addedTokens, removedTokens, modifiedTokens, segments };
+    }
+
+    function runQualityAssurancePass(originalText, candidateOutput, toolType) {
+      const qaStart = performance.now();
+      const isSummary = toolType === 'SUMMARIZER';
+      const tokens = extractProtectedFidelityTokens(originalText);
+      const candLower = candidateOutput.toLowerCase();
+
+      const missingCitations = isSummary ? [] : tokens.citations.filter((c) => !candLower.includes(c.toLowerCase()));
+      const missingNumbers = isSummary ? [] : tokens.numbers.filter((n) => !numberMatches(candidateOutput, n));
+      const missingNames = isSummary ? [] : tokens.names.filter((n) => !candLower.includes(n.toLowerCase()));
+      const missingTerms = isSummary ? [] : tokens.acronyms.filter((t) => !candLower.includes(t.toLowerCase()));
+
+      let finalOutput = candidateOutput;
+      let autoRevised = false;
+      if (!isSummary && missingCitations.length > 0) {
+        const appended = `${candidateOutput.trim()} [Preserved references: ${missingCitations.join(', ')}]`;
+        if (appended !== candidateOutput) {
+          finalOutput = appended;
+          autoRevised = true;
+        }
+      }
+
+      const finalLower = finalOutput.toLowerCase();
+      const postMissingCitations = isSummary ? [] : tokens.citations.filter((c) => !finalLower.includes(c.toLowerCase()));
+      const postMissingNumbers = isSummary ? [] : tokens.numbers.filter((n) => !numberMatches(finalOutput, n));
+      const postMissingNames = isSummary ? [] : tokens.names.filter((n) => !finalLower.includes(n.toLowerCase()));
+      const postMissingTerms = isSummary ? [] : tokens.acronyms.filter((t) => !finalLower.includes(t.toLowerCase()));
+
+      const citationsPreserved = isSummary ? true : postMissingCitations.length === 0;
+      const numbersPreserved = isSummary ? true : postMissingNumbers.length === 0;
+      const namesPreserved = isSummary ? true : postMissingNames.length === 0;
+      const termsPreserved = isSummary
+        ? (tokens.acronyms.length === 0 || tokens.acronyms.some((t) => finalLower.includes(t.toLowerCase())))
+        : (postMissingTerms.length <= Math.floor(tokens.acronyms.length / 4));
+
+      const semanticSimilarity = estimateSemanticSimilarity(originalText, finalOutput, isSummary);
+      const change = computeTextChangeMetrics(originalText, finalOutput);
+      const repeatedExpressions = isSummary ? [] : findRepeatedExpressions(finalOutput);
+      const readabilityLevel = estimateReadability(finalOutput);
+
+      const missingInfo = [
+        ...postMissingCitations.map((c) => `Citation missing or altered: ${c}`),
+        ...postMissingNumbers.map((n) => `Number/Unit missing or altered: ${n}`),
+        ...postMissingNames.map((n) => `Proper name missing or altered: ${n}`),
+        ...(!termsPreserved ? postMissingTerms.map((t) => `Technical term missing: ${t}`) : [])
+      ];
+
+      let meaningDriftWarning = null;
+      const simThreshold = isSummary ? 55 : 62;
+      if (semanticSimilarity < simThreshold || !citationsPreserved || !numbersPreserved || !namesPreserved || !termsPreserved) {
+        const reasons = [];
+        if (semanticSimilarity < simThreshold) reasons.push(`semantic similarity dropped to ${semanticSimilarity}%`);
+        if (!citationsPreserved) reasons.push(`${postMissingCitations.length} citation(s) missing`);
+        if (!numbersPreserved) reasons.push(`${postMissingNumbers.length} number/unit value(s) missing`);
+        if (!namesPreserved) reasons.push(`${postMissingNames.length} proper name(s) altered`);
+        if (!termsPreserved) reasons.push(`${postMissingTerms.length} technical term(s) altered`);
+        meaningDriftWarning = `Meaning or factual drift detected: ${reasons.join('; ')}. Review the output against the original draft.`;
+      }
+
+      const qaElapsedMs = Number((performance.now() - qaStart).toFixed(2));
+      const passed = !meaningDriftWarning && citationsPreserved && numbersPreserved && namesPreserved && termsPreserved && semanticSimilarity >= simThreshold;
+
+      return {
+        finalOutput,
+        semanticSimilarity,
+        textChangedPercent: change.textChangedPercent,
+        tokensAdded: change.addedTokens,
+        tokensRemoved: change.removedTokens,
+        tokensModified: change.modifiedTokens,
+        readabilityLevel,
+        citationsPreserved,
+        numbersPreserved,
+        namesPreserved,
+        termsPreserved,
+        missingInfo,
+        repeatedExpressions,
+        meaningDriftWarning,
+        algorithmNote: 'Text Changed % = Token Levenshtein edit distance / max(tokens). Semantic Similarity = stemmed TF cosine + concept F1 + length & anchor retention.',
+        processingTimeMs: qaElapsedMs,
+        autoRevised,
+        passed
+      };
     }
 
     function renderDiffPanes(originalText, improvedText) {
       beforePaneBody.textContent = '';
       afterPaneBody.textContent = '';
       if (!state.showDiff) {
+        diffLegendBarEl.style.display = 'none';
         beforePaneBody.textContent = originalText;
         afterPaneBody.textContent = improvedText;
         return;
       }
+      diffLegendBarEl.style.display = 'flex';
       const segs = computeWordDiff(originalText, improvedText);
       segs.forEach((seg) => {
         if (seg.op === 'EQ') {
@@ -1851,18 +2331,18 @@
           ins.className = 'diff-add';
           ins.textContent = seg.text;
           afterPaneBody.appendChild(ins);
+        } else if (seg.op === 'MOD') {
+          const oldSpan = document.createElement('span');
+          oldSpan.className = 'diff-mod-old';
+          oldSpan.textContent = seg.text;
+          beforePaneBody.appendChild(oldSpan);
+
+          const newSpan = document.createElement('span');
+          newSpan.className = 'diff-mod-new';
+          newSpan.textContent = seg.replacement || seg.text;
+          afterPaneBody.appendChild(newSpan);
         }
       });
-    }
-
-    function computeWordReshapePercent(orig, next) {
-      const a = new Set(orig.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
-      const b = new Set(next.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
-      if (!a.size || !b.size) return 0;
-      let shared = 0;
-      a.forEach((w) => { if (b.has(w)) shared++; });
-      const overlap = shared / Math.max(a.size, b.size);
-      return Math.max(0, Math.min(100, Math.round((1 - overlap) * 100)));
     }
 
     function renderBadge(text, cls) {
@@ -2047,7 +2527,7 @@
           if (issue.status !== 'ACCEPTED') {
             issue.status = 'ACCEPTED';
             state.outputText = applyOrRevertIssue(state.outputText, issue, true);
-            syncOutputViews();
+            refreshLiveComparisonMetrics();
             renderGrammarIssuesList();
           }
         });
@@ -2060,7 +2540,7 @@
           if (issue.status !== 'REJECTED') {
             issue.status = 'REJECTED';
             state.outputText = applyOrRevertIssue(state.outputText, issue, false);
-            syncOutputViews();
+            refreshLiveComparisonMetrics();
             renderGrammarIssuesList();
           }
         });
@@ -2090,7 +2570,7 @@
         chip.addEventListener('click', () => {
           state.activeAltIdx = idx;
           state.outputText = altText;
-          syncOutputViews();
+          refreshLiveComparisonMetrics();
           renderParaphraseAltsBar();
         });
         paraphraseAltBarEl.appendChild(chip);
@@ -2104,12 +2584,19 @@
       outputEditorEl.value = out;
       if (state.isEditingOutput) {
         afterPaneBody.style.display = 'none';
+        diffLegendBarEl.style.display = 'none';
         outputEditorEl.style.display = 'block';
       } else {
         outputEditorEl.style.display = 'none';
         afterPaneBody.style.display = 'block';
         renderDiffPanes(orig, out);
       }
+    }
+
+    function formatElapsedMs(ms) {
+      if (typeof ms !== 'number' || !isFinite(ms) || ms <= 0) return '0.1 ms';
+      if (ms < 1000) return `${ms.toFixed(1)} ms`;
+      return `${(ms / 1000).toFixed(2)}s`;
     }
 
     function renderAnalyzerResult(text) {
@@ -2119,6 +2606,7 @@
       resultSection.style.display = 'block';
       resultHeading.textContent = 'AI Linguistic Pattern Report';
       compareContainer.style.display = 'none';
+      diffLegendBarEl.style.display = 'none';
       qaPanelEl.style.display = 'none';
       academicPanelEl.style.display = 'none';
       grammarPanelEl.style.display = 'none';
@@ -2130,14 +2618,24 @@
       refineDeeperBtn.style.display = 'none';
 
       telemetryStrip.textContent = '';
+      const advGroup = document.createElement('div');
+      advGroup.className = 'metrics-group advisory';
+      const advTitle = document.createElement('div');
+      advTitle.className = 'metrics-group-title';
+      advTitle.textContent = 'Linguistic Pattern Estimate — Advisory Only';
+      const advRow = document.createElement('div');
+      advRow.className = 'chips';
       const cls = metrics.score >= 55 ? 'badge-amber' : metrics.score >= 25 ? 'badge-purple' : 'badge-green';
-      telemetryStrip.appendChild(renderBadge(`${metrics.score}% Pattern Signal`, cls));
-      telemetryStrip.appendChild(renderBadge(`Burstiness SD: ${metrics.stdDev.toFixed(1)}`, 'badge-blue'));
-      telemetryStrip.appendChild(renderBadge(`Avg Sentence: ${metrics.avgSentenceLength.toFixed(1)} words`, 'badge-blue'));
+      advRow.appendChild(renderBadge(`${metrics.score}% Pattern Signal`, cls));
+      advRow.appendChild(renderBadge(`Burstiness SD: ${metrics.stdDev.toFixed(1)}`, 'badge-blue'));
+      advRow.appendChild(renderBadge(`Avg Sentence: ${metrics.avgSentenceLength.toFixed(1)} words`, 'badge-blue'));
+      advGroup.appendChild(advTitle);
+      advGroup.appendChild(advRow);
+      telemetryStrip.appendChild(advGroup);
 
       burstinessLabel.textContent = `${metrics.sentenceCount} sentences analyzed`;
       renderSafeHighlightedText(highlightedBody, text, metrics.highlights);
-      analyzerUncertainty.textContent = `${metrics.summary} Note: Probabilistic linguistic metrics evaluate stylistic regularity only and never prove whether writing is human or AI-generated.`;
+      analyzerUncertainty.textContent = `${metrics.summary} Note: Probabilistic linguistic estimates evaluate stylistic regularity only — they never guarantee 0% detection and cannot prove human or AI authorship.`;
 
       signalsContainer.textContent = '';
       if (!metrics.highlights.length) {
@@ -2181,31 +2679,129 @@
       );
       head.appendChild(title);
       head.appendChild(badge);
+      qaPanelEl.appendChild(head);
+
+      if (qa.meaningDriftWarning) {
+        const drift = document.createElement('div');
+        drift.className = 'qa-drift-warning';
+        drift.textContent = qa.meaningDriftWarning;
+        qaPanelEl.appendChild(drift);
+      }
 
       const metricsRow = document.createElement('div');
       metricsRow.className = 'chips';
-      metricsRow.appendChild(renderBadge(`${qa.semanticSimilarity}% Semantic Preservation`, 'badge-blue'));
+      metricsRow.appendChild(renderBadge(`${qa.semanticSimilarity}% Semantic Similarity`, qa.semanticSimilarity >= 62 ? 'badge-blue' : 'badge-amber'));
+      metricsRow.appendChild(renderBadge(`${qa.textChangedPercent}% Text Changed`, 'badge-purple'));
+      metricsRow.appendChild(renderBadge(qa.readabilityLevel, 'badge-blue'));
       metricsRow.appendChild(renderBadge(qa.citationsPreserved ? 'Citations Intact' : 'Check Citations', qa.citationsPreserved ? 'badge-green' : 'badge-amber'));
-      metricsRow.appendChild(renderBadge(qa.numbersPreserved ? 'Numbers & Units Intact' : 'Check Numbers', qa.numbersPreserved ? 'badge-green' : 'badge-amber'));
-      metricsRow.appendChild(renderBadge(qa.termsPreserved ? 'Terms Intact' : 'Check Terms', qa.termsPreserved ? 'badge-green' : 'badge-amber'));
-
-      qaPanelEl.appendChild(head);
+      metricsRow.appendChild(renderBadge(qa.numbersPreserved ? 'Data & Units Intact' : 'Check Numbers', qa.numbersPreserved ? 'badge-green' : 'badge-amber'));
+      metricsRow.appendChild(renderBadge(qa.namesPreserved ? 'Names Intact' : 'Check Names', qa.namesPreserved ? 'badge-green' : 'badge-amber'));
+      metricsRow.appendChild(renderBadge(qa.termsPreserved ? 'Terms Preserved' : 'Check Terms', qa.termsPreserved ? 'badge-green' : 'badge-amber'));
       qaPanelEl.appendChild(metricsRow);
+
+      const editStats = document.createElement('div');
+      editStats.style.fontSize = '0.79rem';
+      editStats.style.color = 'var(--slate-700)';
+      editStats.textContent = `+${qa.tokensAdded} added • -${qa.tokensRemoved} deleted • ~${qa.tokensModified} modified • Audit ${formatElapsedMs(qa.processingTimeMs)}`;
+      qaPanelEl.appendChild(editStats);
+
       if (qa.missingInfo.length) {
         const warn = document.createElement('div');
         warn.style.fontSize = '0.84rem';
         warn.style.color = '#92400e';
-        warn.textContent = `Advisories: ${qa.missingInfo.join('; ')}`;
+        warn.textContent = `Missing / Altered: ${qa.missingInfo.join('; ')}`;
         qaPanelEl.appendChild(warn);
+      }
+
+      if (qa.repeatedExpressions && qa.repeatedExpressions.length) {
+        const rep = document.createElement('div');
+        rep.style.fontSize = '0.82rem';
+        rep.style.color = '#92400e';
+        rep.textContent = `Repeated expressions: ${qa.repeatedExpressions.join(', ')}`;
+        qaPanelEl.appendChild(rep);
+      }
+
+      if (qa.algorithmNote) {
+        const algo = document.createElement('div');
+        algo.style.fontSize = '0.75rem';
+        algo.style.color = 'var(--slate-500)';
+        algo.textContent = qa.algorithmNote;
+        qaPanelEl.appendChild(algo);
       }
     }
 
-    function renderComparisonResult(originalText, improvedText, latencySec, extraNotes = [], qa = null, academicExtra = null) {
+    function renderComparisonTelemetry(originalText, improvedText, elapsedMs, extraNotes = [], qa = null) {
       const before = analyzeStylometry(originalText);
       const after = analyzeStylometry(improvedText);
       state.lastBeforeMetrics = before;
       state.lastAfterMetrics = after;
+
+      const changeMetrics = qa ? {
+        textChangedPercent: qa.textChangedPercent,
+        addedTokens: qa.tokensAdded,
+        removedTokens: qa.tokensRemoved,
+        modifiedTokens: qa.tokensModified
+      } : computeTextChangeMetrics(originalText, improvedText);
+
+      telemetryStrip.textContent = '';
+
+      // 1. Measured Transformation Metrics
+      const measuredGroup = document.createElement('div');
+      measuredGroup.className = 'metrics-group measured';
+      const measuredTitle = document.createElement('div');
+      measuredTitle.className = 'metrics-group-title';
+      measuredTitle.textContent = 'Text Transformation Metrics (Measured)';
+      const measuredRow = document.createElement('div');
+      measuredRow.className = 'chips';
+      measuredRow.appendChild(renderBadge(`${changeMetrics.textChangedPercent}% Text Changed`, 'badge-purple'));
+      measuredRow.appendChild(renderBadge(`+${changeMetrics.addedTokens} Added`, 'badge-green'));
+      measuredRow.appendChild(renderBadge(`-${changeMetrics.removedTokens} Deleted`, 'badge-amber'));
+      measuredRow.appendChild(renderBadge(`~${changeMetrics.modifiedTokens} Modified`, 'badge-blue'));
+      if (typeof elapsedMs === 'number' && elapsedMs > 0) {
+        measuredRow.appendChild(renderBadge(`Time: ${formatElapsedMs(elapsedMs)}`, 'badge-blue'));
+      }
+      extraNotes.forEach((note) => measuredRow.appendChild(renderBadge(note, 'badge-blue')));
+      measuredGroup.appendChild(measuredTitle);
+      measuredGroup.appendChild(measuredRow);
+      telemetryStrip.appendChild(measuredGroup);
+
+      // 2. Probabilistic Linguistic Pattern Estimate (Advisory Only)
+      const advGroup = document.createElement('div');
+      advGroup.className = 'metrics-group advisory';
+      const advTitle = document.createElement('div');
+      advTitle.className = 'metrics-group-title';
+      advTitle.textContent = 'Linguistic Pattern Estimate — Advisory Only';
+      const advRow = document.createElement('div');
+      advRow.className = 'chips';
+      advRow.appendChild(renderBadge(`Before: ${before.score}% pattern`, before.score >= 55 ? 'badge-amber' : 'badge-purple'));
+      advRow.appendChild(renderBadge(`After: ${after.score}% pattern`, after.score >= 55 ? 'badge-amber' : after.score >= 25 ? 'badge-purple' : 'badge-green'));
+      const delta = before.score - after.score;
+      if (delta > 0) advRow.appendChild(renderBadge(`-${delta} pts reduced`, 'badge-green'));
+      const advDisclaimer = document.createElement('div');
+      advDisclaimer.style.fontSize = '0.75rem';
+      advDisclaimer.style.color = 'var(--slate-500)';
+      advDisclaimer.textContent = 'Probabilistic stylistic estimate based on burstiness and phrasing — never guarantees 0% AI detection and cannot prove human or AI authorship.';
+      advGroup.appendChild(advTitle);
+      advGroup.appendChild(advRow);
+      advGroup.appendChild(advDisclaimer);
+      telemetryStrip.appendChild(advGroup);
+    }
+
+    function refreshLiveComparisonMetrics() {
+      const orig = sourceEl.value.trim();
+      const out = state.outputText;
+      if (!orig || !out) return;
+      const qa = runQualityAssurancePass(orig, out, state.activeTool);
+      renderComparisonTelemetry(orig, out, state.lastElapsedMs, state.lastExtraNotes, qa);
+      renderQaReport(qa);
+      syncOutputViews();
+    }
+
+    function renderComparisonResult(originalText, improvedText, elapsedMs, extraNotes = [], qa = null, academicExtra = null) {
       state.outputText = improvedText;
+      state.lastElapsedMs = elapsedMs || 0;
+      state.lastExtraNotes = extraNotes || [];
+      state.lastAcademicExtra = academicExtra;
 
       resultSection.style.display = 'block';
       resultHeading.textContent = `${TOOLS[state.activeTool].label} — Before & After`;
@@ -2217,15 +2813,7 @@
       refineDeeperBtn.style.display =
         (state.activeTool === 'HUMANIZER' || state.activeTool === 'PARAPHRASER') ? 'inline-flex' : 'none';
 
-      telemetryStrip.textContent = '';
-      telemetryStrip.appendChild(renderBadge(`Before: ${before.score}% pattern`, before.score >= 55 ? 'badge-amber' : 'badge-purple'));
-      telemetryStrip.appendChild(renderBadge(`After: ${after.score}% pattern`, after.score >= 55 ? 'badge-amber' : after.score >= 25 ? 'badge-purple' : 'badge-green'));
-      const delta = before.score - after.score;
-      if (delta > 0) telemetryStrip.appendChild(renderBadge(`-${delta} pts reduced`, 'badge-green'));
-      telemetryStrip.appendChild(renderBadge(`${computeWordReshapePercent(originalText, improvedText)}% reshaped`, 'badge-purple'));
-      if (latencySec) telemetryStrip.appendChild(renderBadge(`${latencySec}s`, 'badge-blue'));
-      extraNotes.forEach((note) => telemetryStrip.appendChild(renderBadge(note, 'badge-blue')));
-
+      renderComparisonTelemetry(originalText, improvedText, elapsedMs, extraNotes, qa);
       renderQaReport(qa);
 
       academicPanelEl.textContent = '';
@@ -2348,9 +2936,9 @@
         const qa = runQualityAssurancePass(input, result, state.activeTool);
         result = qa.finalOutput;
 
-        const elapsed = Math.max(0.1, Number(((performance.now() - start) / 1000).toFixed(1)));
+        const elapsedMs = Number((performance.now() - start).toFixed(2));
         showFeedback('');
-        renderComparisonResult(input, result, elapsed, extraNotes, qa, academicExtra);
+        renderComparisonResult(input, result, elapsedMs, extraNotes, qa, academicExtra);
         await persistDocumentSession(docTitleEl.value.trim(), state.activeTool, `${state.activeStyle} • ${state.activeIntensity}`, input, result);
       } catch (err) {
         showFeedback(`Processing error: ${err.message}`, 'error');
@@ -2385,7 +2973,13 @@
 
     outputEditorEl.addEventListener('input', () => {
       state.outputText = outputEditorEl.value;
+      const orig = sourceEl.value.trim();
       afterWordCount.textContent = `${countWords(state.outputText)} words • ${state.outputText.length} chars`;
+      if (orig && state.outputText.trim()) {
+        const qa = runQualityAssurancePass(orig, state.outputText, state.activeTool);
+        renderComparisonTelemetry(orig, state.outputText, state.lastElapsedMs, state.lastExtraNotes, qa);
+        renderQaReport(qa);
+      }
     });
 
     document.getElementById('grammarAcceptAllBtn').addEventListener('click', () => {
@@ -2395,7 +2989,7 @@
           state.outputText = applyOrRevertIssue(state.outputText, issue, true);
         }
       });
-      syncOutputViews();
+      refreshLiveComparisonMetrics();
       renderGrammarIssuesList();
     });
 
@@ -2406,7 +3000,7 @@
           state.outputText = applyOrRevertIssue(state.outputText, issue, false);
         }
       });
-      syncOutputViews();
+      refreshLiveComparisonMetrics();
       renderGrammarIssuesList();
     });
 
@@ -2461,7 +3055,7 @@
               isCloud: true,
               title: data.title || 'Untitled Draft',
               toolType: data.toolType || 'HUMANIZER',
-              styleOption: data.styleOption || 'Deep Natural',
+              styleOption: data.styleOption || 'Natural',
               originalText: data.originalText || '',
               improvedText: data.improvedText || '',
               wordCount: data.wordCount || 0,
@@ -2526,7 +3120,8 @@
           }
           updateWordStats();
           if (item.improvedText && item.toolType !== 'ANALYZER') {
-            renderComparisonResult(item.originalText, item.improvedText, null);
+            const qa = runQualityAssurancePass(item.originalText || '', item.improvedText, item.toolType);
+            renderComparisonResult(item.originalText || '', item.improvedText, 0, [item.styleOption || 'Saved'], qa);
           }
           switchView('studioView');
         });
