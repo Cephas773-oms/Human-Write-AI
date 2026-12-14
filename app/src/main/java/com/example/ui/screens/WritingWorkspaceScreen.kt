@@ -32,11 +32,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
@@ -70,12 +73,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.TextQualityValidator
 import com.example.data.model.DocumentSourceFormat
+import com.example.data.model.GrammarSuggestionStatus
+import com.example.data.model.ParaphraseScope
+import com.example.data.model.RewritingIntensity
 import com.example.data.model.SystemSettings
 import com.example.data.model.WritingToolType
 import com.example.ui.components.BeforeAfterComparisonCard
 import com.example.ui.components.HighlightedAnalyzerText
+import com.example.ui.components.QualityAssuranceCard
 import com.example.ui.components.ScorePill
 import com.example.ui.components.toolAccentColor
 import com.example.ui.components.toolIcon
@@ -96,8 +105,13 @@ fun WritingWorkspaceScreen(
     systemSettings: SystemSettings,
     onSelectTool: (WritingToolType) -> Unit,
     onSelectStyle: (String) -> Unit,
+    onSelectIntensity: (RewritingIntensity) -> Unit,
+    onSelectParaphraseScope: (ParaphraseScope) -> Unit,
+    onSelectSegmentIndex: (Int) -> Unit,
     onUpdateTitle: (String) -> Unit,
     onUpdateInputText: (String) -> Unit,
+    onUpdateOutputText: (String) -> Unit,
+    onToggleDiffHighlights: (Boolean) -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onClear: () -> Unit,
@@ -108,6 +122,10 @@ fun WritingWorkspaceScreen(
     onToggleAutoVerify: (Boolean) -> Unit,
     onToggleAutoDeepPolish: (Boolean) -> Unit,
     onRefineDeeper: () -> Unit,
+    onGenerateAlternativeParaphrase: () -> Unit,
+    onSelectParaphraseAlternative: (Int) -> Unit,
+    onSetGrammarIssueAccepted: (String, Boolean) -> Unit,
+    onSetAllGrammarIssuesAccepted: (Boolean) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -150,6 +168,14 @@ fun WritingWorkspaceScreen(
     }
 
     val activeAccent = toolAccentColor(state.selectedTool)
+    val scopedSegments = remember(state.inputText, state.paraphraseScope, state.selectedTool) {
+        if (state.selectedTool != WritingToolType.PARAPHRASER) emptyList()
+        else when (state.paraphraseScope) {
+            ParaphraseScope.PARAGRAPH -> TextQualityValidator.splitIntoParagraphs(state.inputText)
+            ParaphraseScope.SENTENCES -> TextQualityValidator.splitIntoSentences(state.inputText)
+            ParaphraseScope.FULL_DOCUMENT -> emptyList()
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -188,7 +214,7 @@ fun WritingWorkspaceScreen(
             }
         }
 
-        // 2. Active Tool Description & Style Selector
+        // 2. Active Tool Description, Style, Intensity & Scope Selector
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -232,7 +258,13 @@ fun WritingWorkspaceScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Mode: ${state.selectedStyle}",
+                                    text = if (state.selectedTool == WritingToolType.HUMANIZER ||
+                                        state.selectedTool == WritingToolType.PARAPHRASER
+                                    ) {
+                                        "Style: ${state.selectedStyle} • Intensity: ${state.selectedIntensity.label}"
+                                    } else {
+                                        "Mode: ${state.selectedStyle}"
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = activeAccent
                                 )
@@ -243,6 +275,8 @@ fun WritingWorkspaceScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+
+                        // Style / Mode chips
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -255,14 +289,96 @@ fun WritingWorkspaceScreen(
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = activeAccent.copy(alpha = 0.15f),
                                         selectedLabelColor = activeAccent
-                                    )
+                                    ),
+                                    modifier = Modifier.testTag("style_chip_${style.lowercase().replace(" ", "_")}")
                                 )
                             }
                         }
 
+                        // Intensity selector for Humanizer & Paraphraser
                         if (state.selectedTool == WritingToolType.HUMANIZER ||
                             state.selectedTool == WritingToolType.PARAPHRASER
                         ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "Rewriting Intensity",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    RewritingIntensity.entries.forEach { intensity ->
+                                        FilterChip(
+                                            selected = state.selectedIntensity == intensity,
+                                            onClick = { onSelectIntensity(intensity) },
+                                            label = { Text(intensity.label) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = activeAccent.copy(alpha = 0.15f),
+                                                selectedLabelColor = activeAccent
+                                            ),
+                                            modifier = Modifier.testTag("intensity_chip_${intensity.name.lowercase()}")
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = state.selectedIntensity.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            // Paraphrase Scope selector
+                            if (state.selectedTool == WritingToolType.PARAPHRASER) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "Paraphrase Target",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        ParaphraseScope.entries.forEach { scope ->
+                                            FilterChip(
+                                                selected = state.paraphraseScope == scope,
+                                                onClick = { onSelectParaphraseScope(scope) },
+                                                label = { Text(scope.label) },
+                                                modifier = Modifier.testTag("paraphrase_scope_${scope.name.lowercase()}")
+                                            )
+                                        }
+                                    }
+                                    if (state.paraphraseScope != ParaphraseScope.FULL_DOCUMENT && scopedSegments.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            scopedSegments.take(20).forEachIndexed { idx, seg ->
+                                                val prefix = if (state.paraphraseScope == ParaphraseScope.PARAGRAPH) "Para" else "Sent"
+                                                FilterChip(
+                                                    selected = state.selectedSegmentIndex == idx,
+                                                    onClick = { onSelectSegmentIndex(idx) },
+                                                    label = {
+                                                        Text(
+                                                            text = "$prefix ${idx + 1}: ${seg.take(22)}...",
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    },
+                                                    modifier = Modifier.testTag("paraphrase_segment_$idx")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -270,7 +386,7 @@ fun WritingWorkspaceScreen(
                                 FilterChip(
                                     selected = state.autoVerifyNaturalness,
                                     onClick = { onToggleAutoVerify(!state.autoVerifyNaturalness) },
-                                    label = { Text("Live Before/After AI Check") },
+                                    label = { Text("Live Before/After Pattern Check") },
                                     leadingIcon = if (state.autoVerifyNaturalness) {
                                         {
                                             Icon(
@@ -395,7 +511,7 @@ fun WritingWorkspaceScreen(
                             ) {
                                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Export")
+                                Text("Download")
                             }
                             DropdownMenu(
                                 expanded = showExportMenu,
@@ -561,6 +677,30 @@ fun WritingWorkspaceScreen(
                             Text("Run ${state.selectedTool.displayName}")
                         }
                     }
+
+                    // Direct Quick Action Row (Humanize, Paraphrase, Summarize, Grammar)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf(
+                            WritingToolType.HUMANIZER to "Humanize",
+                            WritingToolType.PARAPHRASER to "Paraphrase",
+                            WritingToolType.SUMMARIZER to "Summarize",
+                            WritingToolType.GRAMMAR to "Grammar"
+                        ).forEach { (quickTool, label) ->
+                            OutlinedButton(
+                                onClick = { onChainTool(quickTool, false) },
+                                enabled = !state.isProcessing && !state.isImporting && state.inputText.isNotBlank(),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.testTag("quick_action_${quickTool.name.lowercase()}")
+                            ) {
+                                Text(label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -660,7 +800,7 @@ fun WritingWorkspaceScreen(
                             }
                         }
 
-                        // One-Tap Workflow: Humanize, Paraphrase, Check Grammar, Academic Improve, Summarize analyzed draft
+                        // One-Tap Workflow
                         Surface(
                             color = BrandBlue.copy(alpha = 0.06f),
                             shape = RoundedCornerShape(14.dp),
@@ -718,43 +858,102 @@ fun WritingWorkspaceScreen(
             }
         }
 
-        // 4B. Grammar Checker Detailed Issues
+        // 4B. Grammar & Writing Improver Interactive Corrections
         if (state.grammarReport != null) {
             val report = state.grammarReport
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.4f))
+                    border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.4f)),
+                    modifier = Modifier.testTag("grammar_report_card")
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Grammar & Copy-Edit Breakdown (${report.issues.size} issues)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Writing & Grammar Suggestions (${report.issues.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         if (report.overallSummary.isNotBlank()) {
                             Text(report.overallSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (report.issues.isEmpty()) {
                             Surface(color = SuccessGreenBg, shape = RoundedCornerShape(12.dp)) {
                                 Text(
-                                    text = "No significant grammar, spelling, or punctuation issues detected.",
+                                    text = "No significant grammar, spelling, clarity, coherence, or punctuation issues detected.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SuccessGreen,
                                     modifier = Modifier.padding(12.dp)
                                 )
                             }
                         } else {
-                            report.issues.forEach { issue ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onSetAllGrammarIssuesAccepted(true) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("grammar_accept_all_button")
+                                ) {
+                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Accept All")
+                                }
+                                OutlinedButton(
+                                    onClick = { onSetAllGrammarIssuesAccepted(false) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("grammar_reject_all_button")
+                                ) {
+                                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Revert All")
+                                }
+                            }
+
+                            report.issues.forEachIndexed { idx, issue ->
+                                val accepted = issue.status == GrammarSuggestionStatus.ACCEPTED
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    color = if (accepted) SuccessGreenBg.copy(alpha = 0.4f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                                     shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (accepted) SuccessGreen.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                                    ),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(
-                                            text = issue.category,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = BrandBlue,
-                                            fontWeight = FontWeight.Bold
-                                        )
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = issue.category,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = BrandBlue,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Surface(
+                                                color = if (accepted) SuccessGreenBg else WarningAmberBg,
+                                                shape = RoundedCornerShape(999.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (accepted) "Applied" else "Reverted",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (accepted) SuccessGreen else WarningAmber,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                         Text(
                                             text = "${issue.originalSnippet}  ->  ${issue.correctedSnippet}",
                                             style = MaterialTheme.typography.bodyMedium,
@@ -765,6 +964,26 @@ fun WritingWorkspaceScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FilterChip(
+                                                selected = accepted,
+                                                onClick = { onSetGrammarIssueAccepted(issue.id, true) },
+                                                label = { Text("Accept") },
+                                                leadingIcon = {
+                                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                },
+                                                modifier = Modifier.testTag("grammar_accept_$idx")
+                                            )
+                                            FilterChip(
+                                                selected = !accepted,
+                                                onClick = { onSetGrammarIssueAccepted(issue.id, false) },
+                                                label = { Text("Reject") },
+                                                leadingIcon = {
+                                                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                },
+                                                modifier = Modifier.testTag("grammar_reject_$idx")
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -774,21 +993,22 @@ fun WritingWorkspaceScreen(
             }
         }
 
-        // 4C. Academic Improver Structural Notes
+        // 4C. Academic Improver Structural Notes & Flagged Claims
         if (state.academicReport != null) {
             val report = state.academicReport
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, BrandBlue.copy(alpha = 0.4f))
+                    border = BorderStroke(1.dp, BrandBlue.copy(alpha = 0.4f)),
+                    modifier = Modifier.testTag("academic_report_card")
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = SuccessGreen)
                             Text("Scholarly Editorial Notes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
-                        Surface(color = SuccessGreenBg, shape = RoundedCornerShape(10.dp)) {
+                        Surface(color = SuccessGreenBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = report.citationPreservationNote,
                                 style = MaterialTheme.typography.bodySmall,
@@ -796,8 +1016,41 @@ fun WritingWorkspaceScreen(
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
+                        if (report.findingsVsInterpretationsNote.isNotBlank()) {
+                            Surface(color = BrandBlue.copy(alpha = 0.08f), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "Findings vs. Interpretations: ${report.findingsVsInterpretationsNote}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BrandBlue,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
                         report.structuralNotes.forEach { note ->
                             Text("• $note", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (report.flaggedClaims.isNotEmpty()) {
+                            Surface(
+                                color = WarningAmberBg,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Claims Requiring Supporting References (${report.flaggedClaims.size})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = WarningAmber,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    report.flaggedClaims.forEach { claim ->
+                                        Text(
+                                            text = "• $claim",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFF451A03)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -814,7 +1067,7 @@ fun WritingWorkspaceScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Key Arguments Extracted", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Key Arguments & Findings Preserved", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(report.reductionSummary, style = MaterialTheme.typography.labelSmall, color = BrandBlue)
                         report.keyArguments.forEach { arg ->
                             Text("• $arg", style = MaterialTheme.typography.bodyMedium)
@@ -824,7 +1077,64 @@ fun WritingWorkspaceScreen(
             }
         }
 
-        // 5. Before-and-After Comparison Card (for all text output tools)
+        // 4E. Paraphraser Alternative Versions Bar
+        if (state.selectedTool == WritingToolType.PARAPHRASER && state.outputText.isNotBlank()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, Color(0xFF4F46E5).copy(alpha = 0.35f))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Paraphrase Versions (${state.paraphraseAlternatives.size.coerceAtLeast(1)})",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            OutlinedButton(
+                                onClick = onGenerateAlternativeParaphrase,
+                                enabled = !state.isProcessing,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.testTag("paraphrase_generate_alternative_button")
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Generate Alternative")
+                            }
+                        }
+                        if (state.paraphraseAlternatives.size > 1) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                state.paraphraseAlternatives.forEachIndexed { idx, _ ->
+                                    FilterChip(
+                                        selected = state.activeAlternativeIndex == idx,
+                                        onClick = { onSelectParaphraseAlternative(idx) },
+                                        label = { Text("Version ${idx + 1}") },
+                                        modifier = Modifier.testTag("paraphrase_version_$idx")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4F. Quality Assurance Second-Pass Report
+        if (state.qualityReport != null && state.selectedTool != WritingToolType.ANALYZER) {
+            item {
+                QualityAssuranceCard(report = state.qualityReport)
+            }
+        }
+
+        // 5. Before-and-After Comparison + Highlighted Diff + Editable Output
         if (state.outputText.isNotBlank()) {
             val supportsDeepRefine = state.selectedTool == WritingToolType.HUMANIZER ||
                 state.selectedTool == WritingToolType.PARAPHRASER
@@ -838,7 +1148,10 @@ fun WritingWorkspaceScreen(
                     isVerifyingScore = supportsDeepRefine && state.isVerifyingScore,
                     latencySeconds = state.lastLatencySeconds,
                     isProcessing = state.isProcessing,
-                    onRefineDeeper = if (supportsDeepRefine) onRefineDeeper else null
+                    onRefineDeeper = if (supportsDeepRefine) onRefineDeeper else null,
+                    showDiffHighlights = state.showDiffHighlights,
+                    onToggleDiffHighlights = onToggleDiffHighlights,
+                    onUpdateImprovedText = onUpdateOutputText
                 )
             }
             if (state.selectedTool != WritingToolType.ANALYZER) {
@@ -873,7 +1186,7 @@ fun WritingWorkspaceScreen(
                                     WritingToolType.GRAMMAR to "Grammar Check",
                                     WritingToolType.ACADEMIC to "Academic Improve",
                                     WritingToolType.SUMMARIZER to "Summarize Output",
-                                    WritingToolType.ANALYZER to "Check AI Score"
+                                    WritingToolType.ANALYZER to "Check Linguistic Patterns"
                                 ).forEach { (tool, label) ->
                                     OutlinedButton(
                                         onClick = { onChainTool(tool, true) },

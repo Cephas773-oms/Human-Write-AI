@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
@@ -38,12 +39,15 @@ import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Spellcheck
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,14 +71,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.core.DiffOperation
+import com.example.core.TextDiffSegment
+import com.example.core.TextQualityValidator
 import com.example.data.model.HighlightedPassage
+import com.example.data.model.QualityAssuranceReport
 import com.example.data.model.QuickPatternMetrics
 import com.example.data.model.WritingToolType
 import com.example.ui.theme.BrandBlue
@@ -638,6 +648,153 @@ fun SubscriptionBadge(planTier: String, status: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+fun QualityAssuranceCard(
+    report: QualityAssuranceReport,
+    modifier: Modifier = Modifier
+) {
+    val accent = if (report.passed) SuccessGreen else WarningAmber
+    val bg = if (report.passed) SuccessGreenBg.copy(alpha = 0.55f) else WarningAmberBg.copy(alpha = 0.55f)
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("quality_assurance_card"),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (report.passed) Icons.Filled.VerifiedUser else Icons.Filled.WarningAmber,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Quality Assurance Pass",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Surface(color = bg, shape = RoundedCornerShape(999.dp)) {
+                    Text(
+                        text = if (report.autoRevised) "Auto-Revised & Checked" else if (report.passed) "Passed" else "Review Advisories",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                QaBadge(
+                    label = "${report.semanticSimilarityScore}% Meaning Preserved",
+                    ok = report.semanticSimilarityScore >= 65
+                )
+                QaBadge(label = report.readabilityLevel, ok = true)
+                QaBadge(
+                    label = if (report.citationsPreserved) "Citations Intact" else "Check Citations",
+                    ok = report.citationsPreserved
+                )
+                QaBadge(
+                    label = if (report.numbersAndUnitsPreserved) "Data & Units Intact" else "Check Numbers",
+                    ok = report.numbersAndUnitsPreserved
+                )
+                QaBadge(
+                    label = if (report.technicalTermsPreserved) "Terms Preserved" else "Check Terminology",
+                    ok = report.technicalTermsPreserved
+                )
+            }
+
+            if (report.revisionSummary.isNotBlank()) {
+                Text(
+                    text = report.revisionSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            if (report.missingInformation.isNotEmpty()) {
+                QaWarningBox(
+                    title = "Missing or Altered Details",
+                    items = report.missingInformation
+                )
+            }
+            if (report.unsupportedClaims.isNotEmpty()) {
+                QaWarningBox(
+                    title = "Potential Unsupported Claims",
+                    items = report.unsupportedClaims
+                )
+            }
+            if (report.repeatedExpressions.isNotEmpty()) {
+                QaWarningBox(
+                    title = "Repeated Expressions Remaining",
+                    items = report.repeatedExpressions
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QaBadge(label: String, ok: Boolean) {
+    Surface(
+        color = if (ok) BrandBlueLight.copy(alpha = 0.7f) else WarningAmberBg,
+        shape = RoundedCornerShape(999.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (ok) BrandBlue else WarningAmber,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun QaWarningBox(title: String, items: List<String>) {
+    Surface(
+        color = WarningAmberBg.copy(alpha = 0.7f),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = WarningAmber,
+                fontWeight = FontWeight.Bold
+            )
+            items.forEach { item ->
+                Text(
+                    text = "• $item",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF451A03)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 fun BeforeAfterComparisonCard(
     originalText: String,
     improvedText: String,
@@ -648,11 +805,28 @@ fun BeforeAfterComparisonCard(
     isVerifyingScore: Boolean = false,
     latencySeconds: Double? = null,
     isProcessing: Boolean = false,
-    onRefineDeeper: (() -> Unit)? = null
+    onRefineDeeper: (() -> Unit)? = null,
+    showDiffHighlights: Boolean = true,
+    onToggleDiffHighlights: ((Boolean) -> Unit)? = null,
+    onUpdateImprovedText: ((String) -> Unit)? = null
 ) {
     var forceStacked by remember { mutableStateOf(false) }
+    var isEditingOutput by remember { mutableStateOf(false) }
+    var localDiffEnabled by remember(showDiffHighlights) { mutableStateOf(showDiffHighlights) }
+
     val reshapePercent = remember(originalText, improvedText) {
         computeWordReshapePercent(originalText, improvedText)
+    }
+    val diffSegments = remember(originalText, improvedText, localDiffEnabled) {
+        if (localDiffEnabled && originalText.isNotBlank() && improvedText.isNotBlank()) {
+            TextQualityValidator.computeWordDiff(originalText, improvedText)
+        } else emptyList()
+    }
+    val originalDiffAnnotated = remember(diffSegments, originalText, localDiffEnabled) {
+        if (!localDiffEnabled || diffSegments.isEmpty()) null else buildOriginalDiffText(diffSegments)
+    }
+    val improvedDiffAnnotated = remember(diffSegments, improvedText, localDiffEnabled) {
+        if (!localDiffEnabled || diffSegments.isEmpty()) null else buildImprovedDiffText(diffSegments)
     }
 
     Card(
@@ -669,7 +843,8 @@ fun BeforeAfterComparisonCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.CompareArrows,
@@ -680,7 +855,9 @@ fun BeforeAfterComparisonCard(
                     Text(
                         text = "Before & After Comparison",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -690,9 +867,9 @@ fun BeforeAfterComparisonCard(
                         color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
-                            text = if (forceStacked) "Stacked" else "Auto Split",
+                            text = if (forceStacked) "Stacked" else "Split",
                             style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                         )
                     }
                     Spacer(Modifier.width(4.dp))
@@ -703,6 +880,34 @@ fun BeforeAfterComparisonCard(
                             tint = BrandBlue
                         )
                     }
+                }
+            }
+
+            // Diff highlight & Output editor toggles
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FilterChip(
+                    selected = localDiffEnabled,
+                    onClick = {
+                        val next = !localDiffEnabled
+                        localDiffEnabled = next
+                        onToggleDiffHighlights?.invoke(next)
+                    },
+                    label = { Text(if (localDiffEnabled) "Diff Highlights: On" else "Diff Highlights: Off") },
+                    modifier = Modifier.testTag("toggle_diff_highlights_chip")
+                )
+                if (onUpdateImprovedText != null) {
+                    FilterChip(
+                        selected = isEditingOutput,
+                        onClick = { isEditingOutput = !isEditingOutput },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        label = { Text(if (isEditingOutput) "Done Editing Output" else "Edit Output Text") },
+                        modifier = Modifier.testTag("toggle_edit_output_chip")
+                    )
                 }
             }
 
@@ -725,7 +930,7 @@ fun BeforeAfterComparisonCard(
                         ) {
                             if (beforePatternMetrics != null) {
                                 PatternStatBadge(
-                                    label = "Before: ${beforePatternMetrics.aiLikelihoodScore}% AI",
+                                    label = "Before: ${beforePatternMetrics.aiLikelihoodScore}% pattern",
                                     score = beforePatternMetrics.aiLikelihoodScore
                                 )
                             }
@@ -741,7 +946,7 @@ fun BeforeAfterComparisonCard(
                             }
                             if (afterPatternMetrics != null) {
                                 PatternStatBadge(
-                                    label = "After: ${afterPatternMetrics.aiLikelihoodScore}% AI",
+                                    label = "After: ${afterPatternMetrics.aiLikelihoodScore}% pattern",
                                     score = afterPatternMetrics.aiLikelihoodScore
                                 )
                             } else if (isVerifyingScore) {
@@ -760,7 +965,7 @@ fun BeforeAfterComparisonCard(
                                             color = BrandBlue
                                         )
                                         Text(
-                                            text = "Checking AI-pattern score...",
+                                            text = "Checking linguistic patterns...",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = BrandBlue,
                                             fontWeight = FontWeight.SemiBold
@@ -866,14 +1071,14 @@ fun BeforeAfterComparisonCard(
                                     text = if ((afterPatternMetrics?.aiLikelihoodScore ?: 0) > 12) {
                                         "Refine Deeper (Reduce Residual Signals)"
                                     } else {
-                                        "Run Another Deep Natural Pass"
+                                        "Run Another Natural Refinement Pass"
                                     }
                                 )
                             }
                         }
 
                         Text(
-                            text = "Probabilistic stylistic signal (burstiness & phrasing) — does not guarantee results on every external detector.",
+                            text = "Probabilistic stylistic signal (burstiness & phrasing) — linguistic metrics never prove human or AI authorship.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -892,14 +1097,15 @@ fun BeforeAfterComparisonCard(
                             heading = "Original Draft",
                             badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             body = originalText,
+                            annotatedBody = originalDiffAnnotated,
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             modifier = Modifier.weight(1f)
                         )
-                        ComparisonPane(
-                            heading = "Improved Version",
-                            badgeColor = BrandBlue,
-                            body = improvedText,
-                            containerColor = BrandBlueLight.copy(alpha = 0.25f),
+                        OutputEditorOrPane(
+                            improvedText = improvedText,
+                            annotatedBody = improvedDiffAnnotated,
+                            isEditing = isEditingOutput,
+                            onUpdateImprovedText = onUpdateImprovedText,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -909,20 +1115,115 @@ fun BeforeAfterComparisonCard(
                             heading = "Original Draft",
                             badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             body = originalText,
+                            annotatedBody = originalDiffAnnotated,
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                             modifier = Modifier.fillMaxWidth()
                         )
                         HorizontalDivider()
-                        ComparisonPane(
-                            heading = "Improved Version",
-                            badgeColor = BrandBlue,
-                            body = improvedText,
-                            containerColor = BrandBlueLight.copy(alpha = 0.25f),
+                        OutputEditorOrPane(
+                            improvedText = improvedText,
+                            annotatedBody = improvedDiffAnnotated,
+                            isEditing = isEditingOutput,
+                            onUpdateImprovedText = onUpdateImprovedText,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun OutputEditorOrPane(
+    improvedText: String,
+    annotatedBody: AnnotatedString?,
+    isEditing: Boolean,
+    onUpdateImprovedText: ((String) -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    if (isEditing && onUpdateImprovedText != null) {
+        Surface(
+            modifier = modifier,
+            color = BrandBlueLight.copy(alpha = 0.2f),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, BrandBlue.copy(alpha = 0.35f))
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val words = improvedText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Output Editor", style = MaterialTheme.typography.labelLarge, color = BrandBlue)
+                    Text(
+                        "$words words • ${improvedText.length} chars",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedTextField(
+                    value = improvedText,
+                    onValueChange = onUpdateImprovedText,
+                    minLines = 6,
+                    maxLines = 16,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("workspace_output_editor")
+                )
+            }
+        }
+    } else {
+        ComparisonPane(
+            heading = "Output Text",
+            badgeColor = BrandBlue,
+            body = improvedText,
+            annotatedBody = annotatedBody,
+            containerColor = BrandBlueLight.copy(alpha = 0.25f),
+            modifier = modifier
+        )
+    }
+}
+
+private fun buildOriginalDiffText(segments: List<TextDiffSegment>): AnnotatedString = buildAnnotatedString {
+    segments.forEach { seg ->
+        when (seg.operation) {
+            DiffOperation.EQUAL -> append(seg.text)
+            DiffOperation.REMOVED -> {
+                withStyle(
+                    SpanStyle(
+                        background = Color(0xFFFEE2E2),
+                        color = Color(0xFF991B1B),
+                        textDecoration = TextDecoration.LineThrough
+                    )
+                ) {
+                    append(seg.text)
+                }
+            }
+            DiffOperation.ADDED -> Unit
+        }
+    }
+}
+
+private fun buildImprovedDiffText(segments: List<TextDiffSegment>): AnnotatedString = buildAnnotatedString {
+    segments.forEach { seg ->
+        when (seg.operation) {
+            DiffOperation.EQUAL -> append(seg.text)
+            DiffOperation.ADDED -> {
+                withStyle(
+                    SpanStyle(
+                        background = Color(0xFFDCFCE7),
+                        color = Color(0xFF065F46),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                ) {
+                    append(seg.text)
+                }
+            }
+            DiffOperation.REMOVED -> Unit
         }
     }
 }
@@ -951,7 +1252,8 @@ private fun ComparisonPane(
     badgeColor: Color,
     body: String,
     containerColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    annotatedBody: AnnotatedString? = null
 ) {
     Surface(
         modifier = modifier,
@@ -974,16 +1276,24 @@ private fun ComparisonPane(
                     color = badgeColor
                 )
                 Text(
-                    text = "$words words",
+                    text = "$words words • ${body.length} chars",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                text = body.ifBlank { "No content yet." },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            if (annotatedBody != null) {
+                Text(
+                    text = annotatedBody,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            } else {
+                Text(
+                    text = body.ifBlank { "No content yet." },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

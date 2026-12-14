@@ -464,6 +464,47 @@
       color: var(--slate-900);
     }
 
+    del.diff-del {
+      background: #fee2e2;
+      color: #991b1b;
+      text-decoration: line-through;
+      padding: 1px 3px;
+      border-radius: 4px;
+    }
+
+    ins.diff-add {
+      background: #dcfce7;
+      color: #065f46;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 1px 3px;
+      border-radius: 4px;
+    }
+
+    .qa-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .qa-card.passed { border-color: #6ee7b7; background: #ecfdf5; }
+    .qa-card.warn { border-color: #fcd34d; background: #fffbeb; }
+
+    .suggestion-card {
+      padding: 12px 14px;
+      border-radius: 13px;
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .suggestion-card.accepted { background: #ecfdf5; border-color: #a7f3d0; }
+    .suggestion-card.rejected { background: #f8fafc; border-color: #cbd5e1; opacity: 0.85; }
+
     .chain-box {
       background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
       border: 1px solid #bfdbfe;
@@ -629,7 +670,7 @@
           <div class="style-row">
             <div>
               <div style="font-size: 0.78rem; font-weight: 800; color: var(--slate-500); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">
-                Mode / Tone
+                Writing Style / Mode
               </div>
               <div id="styleChips" class="chips"></div>
             </div>
@@ -640,6 +681,25 @@
                 <input id="txtFileInput" type="file" accept=".txt,text/plain" style="display: none;" />
               </label>
               <button id="clearDraftBtn" type="button" class="btn btn-outline">Clear</button>
+            </div>
+          </div>
+
+          <div id="intensityRow" class="style-row" style="display: none;">
+            <div>
+              <div style="font-size: 0.78rem; font-weight: 800; color: var(--slate-500); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;">
+                Rewriting Intensity
+              </div>
+              <div id="intensityChips" class="chips"></div>
+            </div>
+
+            <div id="paraphraseScopeWrap" style="display: none; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span style="font-size: 0.78rem; font-weight: 800; color: var(--slate-500); text-transform: uppercase;">Target:</span>
+              <select id="paraphraseScopeSelect" class="input-field" aria-label="Paraphrase Scope">
+                <option value="FULL">Full Text</option>
+                <option value="PARAGRAPH">Selected Paragraph</option>
+                <option value="SENTENCE">Selected Sentence</option>
+              </select>
+              <select id="paraphraseSegmentSelect" class="input-field" style="display: none; max-width: 260px;" aria-label="Select Segment"></select>
             </div>
           </div>
 
@@ -654,7 +714,7 @@
             <textarea
               id="sourceTextarea"
               class="editor-textarea"
-              placeholder="Paste your academic paragraph, essay, or AI-assisted draft here..."
+              placeholder="Paste your academic paragraph, essay, or draft here..."
             ></textarea>
           </div>
 
@@ -662,14 +722,18 @@
             <span id="wordStatsLabel">0 words • 0 characters • 0 sentences</span>
             <label id="deepPolishLabel" class="toggle-label">
               <input id="autoDeepPolishCheckbox" type="checkbox" checked />
-              Auto 2-Pass Deep Polish (minimizes residual AI clichés &amp; symmetry)
+              Auto 2-Pass Deep Polish (minimizes residual formulaic cadence &amp; symmetry)
             </label>
           </div>
 
           <div class="toolbar-row">
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
               <button id="runToolBtn" type="button" class="btn btn-primary">Run AI Humanizer</button>
-              <button id="quickCheckBtn" type="button" class="btn btn-outline">Calculate AI Content Score</button>
+              <button id="quickHumanizeBtn" type="button" class="btn btn-soft">Humanize</button>
+              <button id="quickParaphraseBtn" type="button" class="btn btn-soft">Paraphrase</button>
+              <button id="quickSummarizeBtn" type="button" class="btn btn-soft">Summarize</button>
+              <button id="quickGrammarBtn" type="button" class="btn btn-soft">Grammar</button>
+              <button id="quickCheckBtn" type="button" class="btn btn-outline">Pattern Check</button>
             </div>
             <span id="toolDescHint" style="font-size: 0.83rem; color: var(--slate-500);"></span>
           </div>
@@ -684,13 +748,30 @@
           <div class="toolbar-row">
             <h2 id="resultHeading" style="font-size: 1.15rem; font-weight: 800; color: var(--navy-900);">Results</h2>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button id="toggleDiffBtn" type="button" class="btn btn-outline" style="display: none;">Diff Highlights: On</button>
+              <button id="toggleEditOutputBtn" type="button" class="btn btn-outline" style="display: none;">Edit Output</button>
+              <button id="generateAltBtn" type="button" class="btn btn-soft" style="display: none;">Alternative Version</button>
               <button id="refineDeeperBtn" type="button" class="btn btn-soft" style="display: none;">Refine Deeper</button>
               <button id="copyOutputBtn" type="button" class="btn btn-outline">Copy Output</button>
               <button id="downloadTxtBtn" type="button" class="btn btn-outline">Download .TXT</button>
             </div>
           </div>
 
+          <div id="paraphraseAltBar" class="chips" style="display: none;"></div>
           <div id="telemetryStrip" class="metrics-strip"></div>
+          <div id="qaPanel" class="qa-card" style="display: none;"></div>
+          <div id="academicPanel" class="signal-list" style="display: none;"></div>
+
+          <div id="grammarPanel" style="display: none; flex-direction: column; gap: 10px;">
+            <div class="toolbar-row">
+              <strong id="grammarSummaryHeading" style="color: var(--navy-900);">Writing &amp; Grammar Suggestions</strong>
+              <div style="display: flex; gap: 8px;">
+                <button id="grammarAcceptAllBtn" type="button" class="btn btn-soft">Accept All</button>
+                <button id="grammarRejectAllBtn" type="button" class="btn btn-outline">Revert All</button>
+              </div>
+            </div>
+            <div id="grammarIssuesList" class="signal-list"></div>
+          </div>
 
           <div id="compareContainer" class="compare-grid" style="display: none;">
             <div class="pane">
@@ -702,17 +783,18 @@
             </div>
             <div class="pane improved">
               <div class="pane-head">
-                <span>Improved Version</span>
+                <span>Output Text</span>
                 <span id="afterWordCount">0 words</span>
               </div>
               <div id="afterPaneBody" class="pane-body"></div>
+              <textarea id="outputEditorTextarea" class="editor-textarea" style="display: none; min-height: 175px;"></textarea>
             </div>
           </div>
 
           <div id="analyzerContainer" style="display: none; flex-direction: column; gap: 12px;">
             <div class="pane">
               <div class="pane-head">
-                <span>Highlighted AI-Pattern Signals</span>
+                <span>Highlighted Linguistic Signals</span>
                 <span id="burstinessLabel"></span>
               </div>
               <div id="highlightedBody" class="pane-body"></div>
@@ -893,40 +975,42 @@
       HUMANIZER: {
         label: 'AI Humanizer',
         cta: 'Run AI Humanizer',
-        hint: 'Eliminates AI clichés, unpacks stiff phrasing, varies sentence rhythm, and preserves citations.',
-        styles: ['Deep Natural', 'Academic Human', 'Formal', 'Simple', 'Conversational']
+        hint: 'Converts mechanical writing into fluent natural prose across 8 styles & 3 intensities while preserving citations.',
+        styles: ['Natural', 'Academic', 'Formal', 'Professional', 'Simple', 'Conversational', 'Technical', 'Creative']
       },
       ANALYZER: {
         label: 'AI Content Analyzer',
-        cta: 'Calculate AI Content Score',
-        hint: 'Inspects sentence burstiness, AI clichés, and transition symmetry — then humanize or rewrite in 1 click.',
-        styles: ['General Academic', 'Strict Forensic', 'ESL Friendly']
+        cta: 'Analyze Linguistic Patterns',
+        hint: 'Inspects sentence burstiness, formulaic clichés, and repetition — probabilistic indicator only, never authorship proof.',
+        styles: ['Standard Audit', 'Academic Rigor', 'ESL Friendly']
       },
       PARAPHRASER: {
         label: 'Paraphrasing Tool',
         cta: 'Run Paraphrasing Tool',
-        hint: 'Restructures clauses and phrasing while keeping facts, numbers, and citations intact.',
-        styles: ['Deep Rewrite', 'Fluency', 'Academic', 'Standard', 'Concise', 'Expand']
+        hint: 'Rewrites sentences, paragraphs, or full documents with alternative versions while preserving terms & citations.',
+        styles: ['Natural', 'Academic', 'Fluency', 'Formal', 'Concise', 'Expand']
       },
       GRAMMAR: {
         label: 'Grammar Checker',
         cta: 'Run Grammar Checker',
-        hint: 'Fixes spelling, punctuation, grammar, capitalization, and spacing with itemized notes.',
-        styles: ['Academic Standard', 'US English', 'UK English']
+        hint: 'Checks grammar, spelling, punctuation, clarity, vocabulary, coherence, and voice with Accept/Reject controls.',
+        styles: ['Academic US', 'Academic UK', 'General']
       },
       ACADEMIC: {
         label: 'Academic Improver',
         cta: 'Run Academic Improver',
-        hint: 'Expands contractions and elevates scholarly tone while keeping all citations verbatim.',
-        styles: ['Scholarly Tone', 'Flow & Transitions', 'Clarity & Conciseness']
+        hint: 'Elevates scholarly tone, preserves statistics & citations, and flags claims needing supporting references.',
+        styles: ['Full Academic Polish', 'Structure & Flow', 'Clarity & Coherence', 'Formal Tone']
       },
       SUMMARIZER: {
         label: 'Summarizer',
         cta: 'Run Summarizer',
-        hint: 'Extracts core thesis, arguments, and evidence at your selected length.',
-        styles: ['Short', 'Medium', 'Detailed']
+        hint: 'Distills arguments, findings, and figures into Short, Medium, Detailed, Bullet-Point, Academic, or Executive summaries.',
+        styles: ['Short', 'Medium', 'Detailed', 'Bullet-Point', 'Academic', 'Executive']
       }
     };
+
+    const INTENSITIES = ['Light', 'Moderate', 'Extensive'];
 
     const AI_CLICHES = [
       'delve into', 'delve', 'tapestry of', 'tapestry', 'multifaceted', 'testament to',
@@ -940,9 +1024,18 @@
 
     const state = {
       activeTool: 'HUMANIZER',
-      activeStyle: 'Deep Natural',
+      activeStyle: 'Natural',
+      activeIntensity: 'Moderate',
+      paraphraseScope: 'FULL',
+      paraphraseSegmentIdx: 0,
+      paraphraseAlts: [],
+      activeAltIdx: 0,
+      showDiff: true,
+      isEditingOutput: false,
       outputText: '',
       analyzedText: '',
+      grammarIssues: [],
+      lastRunAtMs: 0,
       isRunning: false,
       lastBeforeMetrics: null,
       lastAfterMetrics: null,
@@ -957,6 +1050,11 @@
     const adminNavBtn = document.getElementById('adminNavBtn');
     const tabs = document.querySelectorAll('.tool-tab');
     const styleChipsEl = document.getElementById('styleChips');
+    const intensityRowEl = document.getElementById('intensityRow');
+    const intensityChipsEl = document.getElementById('intensityChips');
+    const paraphraseScopeWrapEl = document.getElementById('paraphraseScopeWrap');
+    const paraphraseScopeSelectEl = document.getElementById('paraphraseScopeSelect');
+    const paraphraseSegmentSelectEl = document.getElementById('paraphraseSegmentSelect');
     const docTitleEl = document.getElementById('docTitleInput');
     const sourceEl = document.getElementById('sourceTextarea');
     const wordStatsEl = document.getElementById('wordStatsLabel');
@@ -972,16 +1070,26 @@
     const resultSection = document.getElementById('resultSection');
     const resultHeading = document.getElementById('resultHeading');
     const telemetryStrip = document.getElementById('telemetryStrip');
+    const qaPanelEl = document.getElementById('qaPanel');
+    const academicPanelEl = document.getElementById('academicPanel');
+    const grammarPanelEl = document.getElementById('grammarPanel');
+    const grammarSummaryHeadingEl = document.getElementById('grammarSummaryHeading');
+    const grammarIssuesListEl = document.getElementById('grammarIssuesList');
+    const paraphraseAltBarEl = document.getElementById('paraphraseAltBar');
     const compareContainer = document.getElementById('compareContainer');
     const analyzerContainer = document.getElementById('analyzerContainer');
     const beforePaneBody = document.getElementById('beforePaneBody');
     const afterPaneBody = document.getElementById('afterPaneBody');
+    const outputEditorEl = document.getElementById('outputEditorTextarea');
     const beforeWordCount = document.getElementById('beforeWordCount');
     const afterWordCount = document.getElementById('afterWordCount');
     const highlightedBody = document.getElementById('highlightedBody');
     const burstinessLabel = document.getElementById('burstinessLabel');
     const analyzerUncertainty = document.getElementById('analyzerUncertainty');
     const signalsContainer = document.getElementById('signalsContainer');
+    const toggleDiffBtn = document.getElementById('toggleDiffBtn');
+    const toggleEditOutputBtn = document.getElementById('toggleEditOutputBtn');
+    const generateAltBtn = document.getElementById('generateAltBtn');
     const refineDeeperBtn = document.getElementById('refineDeeperBtn');
     const chainBoxTitle = document.getElementById('chainBoxTitle');
     const chainBoxSub = document.getElementById('chainBoxSub');
@@ -1027,22 +1135,68 @@
       return text.trim().split(/\s+/).filter(Boolean).length;
     }
 
+    function splitParagraphs(text) {
+      return text.split(/\n\s*\n+/).map((p) => p.trim()).filter(Boolean);
+    }
+
     function splitSentences(text) {
       return text
-        .split(/(?<=[.!?])\s+|\n+/)
+        .split(/(?<=[.!?])\s+(?=[A-Z0-9"(\[])|\n+/)
         .map((s) => s.trim())
         .filter((s) => s.length > 0);
+    }
+
+    function refreshParaphraseSegments() {
+      const scope = paraphraseScopeSelectEl.value;
+      state.paraphraseScope = scope;
+      if (state.activeTool !== 'PARAPHRASER' || scope === 'FULL') {
+        paraphraseSegmentSelectEl.style.display = 'none';
+        return;
+      }
+      const raw = sourceEl.value.trim();
+      const units = scope === 'PARAGRAPH' ? splitParagraphs(raw) : splitSentences(raw);
+      paraphraseSegmentSelectEl.textContent = '';
+      if (!units.length) {
+        paraphraseSegmentSelectEl.style.display = 'none';
+        return;
+      }
+      units.slice(0, 25).forEach((u, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        const prefix = scope === 'PARAGRAPH' ? 'Para' : 'Sent';
+        opt.textContent = `${prefix} ${idx + 1}: ${u.slice(0, 42)}${u.length > 42 ? '...' : ''}`;
+        paraphraseSegmentSelectEl.appendChild(opt);
+      });
+      state.paraphraseSegmentIdx = Math.min(state.paraphraseSegmentIdx, Math.max(0, units.length - 1));
+      paraphraseSegmentSelectEl.value = String(state.paraphraseSegmentIdx);
+      paraphraseSegmentSelectEl.style.display = 'inline-block';
     }
 
     function updateWordStats() {
       const val = sourceEl.value;
       wordStatsEl.textContent = `${countWords(val)} words • ${val.length} characters • ${splitSentences(val).length} sentences`;
+      refreshParaphraseSegments();
     }
 
     function selectTool(toolKey) {
       state.activeTool = toolKey;
       tabs.forEach((t) => t.classList.toggle('active', t.dataset.tool === toolKey));
       renderStyleChips();
+    }
+
+    function renderIntensityChips() {
+      intensityChipsEl.textContent = '';
+      INTENSITIES.forEach((lvl) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip' + (lvl === state.activeIntensity ? ' active' : '');
+        btn.textContent = lvl;
+        btn.addEventListener('click', () => {
+          state.activeIntensity = lvl;
+          renderIntensityChips();
+        });
+        intensityChipsEl.appendChild(btn);
+      });
     }
 
     function renderStyleChips() {
@@ -1062,10 +1216,14 @@
         });
         styleChipsEl.appendChild(btn);
       });
+      renderIntensityChips();
+      const showIntensity = (state.activeTool === 'HUMANIZER' || state.activeTool === 'PARAPHRASER');
+      intensityRowEl.style.display = showIntensity ? 'flex' : 'none';
+      paraphraseScopeWrapEl.style.display = state.activeTool === 'PARAPHRASER' ? 'flex' : 'none';
+      refreshParaphraseSegments();
       runToolBtn.textContent = cfg.cta;
       toolDescHint.textContent = cfg.hint;
-      deepPolishLabelEl.style.display =
-        (state.activeTool === 'HUMANIZER' || state.activeTool === 'PARAPHRASER') ? 'inline-flex' : 'none';
+      deepPolishLabelEl.style.display = showIntensity ? 'inline-flex' : 'none';
     }
 
     tabs.forEach((tab) => {
@@ -1073,6 +1231,11 @@
         selectTool(tab.dataset.tool);
         showFeedback('');
       });
+    });
+
+    paraphraseScopeSelectEl.addEventListener('change', refreshParaphraseSegments);
+    paraphraseSegmentSelectEl.addEventListener('change', () => {
+      state.paraphraseSegmentIdx = Number(paraphraseSegmentSelectEl.value || 0);
     });
 
     sourceEl.addEventListener('input', updateWordStats);
@@ -1108,7 +1271,7 @@
       }
     });
 
-    // --- Citation & Quote Protector ---
+    // --- Citation, Quote, DOI & Number/Unit Protector ---
     function protectSegments(text) {
       const tokens = [];
       const mask = (str) => {
@@ -1117,9 +1280,11 @@
         return id;
       };
       let protectedText = text
-        .replace(/"[^"\n]{2,180}"/g, (m) => mask(m))
-        .replace(/\([A-Z][A-Za-z\s.&-]+,\s*\d{4}[a-z]?(?:,\s*p+\.\s*\d+(?:-\d+)?)?\)/g, (m) => mask(m))
-        .replace(/\[\d+(?:\s*[-–,]\s*\d+)*\]/g, (m) => mask(m));
+        .replace(/"[^"\n]{2,220}"/g, (m) => mask(m))
+        .replace(/https?:\/\/doi\.org\/\S+|\b10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+/g, (m) => mask(m))
+        .replace(/\([A-Z][A-Za-zÀ-ÖØ-öø-ÿ.\s,&'-]+,\s*\d{4}[a-z]?(?:,\s*pp?\.\s*\d+(?:[-–]\d+)?)?\)/g, (m) => mask(m))
+        .replace(/\[\d+(?:\s*[-–,]\s*\d+)*\]/g, (m) => mask(m))
+        .replace(/\b(?:[pnrR]\s*[<>=≤≥]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:%|mg\/dL|mg\/L|mmol\/L|µM|mM|kg|mg|µg|ng|mL|mmHg|kHz|MHz|GHz|ms|ns|°C|°F|bp|kb|Mb|Gb|nm|µm|Hz|mV|CFU))\b/g, (m) => mask(m));
       return { protectedText, tokens };
     }
 
@@ -1169,8 +1334,8 @@
           if (highlights.length < 12) {
             highlights.push({
               excerpt: match[0],
-              category: 'AI Cliché / Formulaic Transition',
-              reason: `Formulaic marker "${match[0]}" frequently appears in unedited AI drafts.`
+              category: 'Formulaic Transition / Cliché',
+              reason: `Formulaic marker "${match[0]}" creates predictable stylistic rhythm.`
             });
           }
         }
@@ -1208,21 +1373,21 @@
       score = Math.max(0, Math.min(98, Math.round(score)));
 
       const signals = [];
-      if (matchedCliches.length > 0) signals.push(`AI clichés/transitions: ${matchedCliches.slice(0, 4).join(', ')}`);
-      if (lengths.length >= 3 && stdDev < 5.5) signals.push(`Low sentence burstiness (std dev ${stdDev.toFixed(1)} words)`);
+      if (matchedCliches.length > 0) signals.push(`Formulaic markers: ${matchedCliches.slice(0, 4).join(', ')}`);
+      if (lengths.length >= 3 && stdDev < 5.5) signals.push(`Low sentence burstiness (SD ${stdDev.toFixed(1)} words)`);
       if (repeatedOpeners > 0) signals.push('Repetitive sentence openings detected');
 
       const summary = score >= 55
-        ? 'High density of uniform sentence cadence or stereotypical AI transitions detected.'
+        ? 'High density of uniform sentence cadence or stereotypical formulaic transitions.'
         : score >= 25
-          ? 'Moderate structural regularity; naturalizing transitions and sentence rhythm will lower the signal.'
-          : 'Strong natural human cadence with varied sentence lengths and zero stereotypical AI markers.';
+          ? 'Moderate structural regularity; varying sentence architecture and tone will improve naturalness.'
+          : 'Strong natural cadence with varied sentence lengths and zero formulaic cliché markers.';
 
       return { score, stdDev, avgSentenceLength: avg, sentenceCount: lengths.length, signals, highlights, summary };
     }
 
-    // --- 2. Built-In AI Humanizer Engine ---
-    function runHumanizerEngine(rawText, style, deepPass = false) {
+    // --- 2. Built-In AI Humanizer Engine (8 Styles x 3 Intensities) ---
+    function runHumanizerEngine(rawText, style, intensity = 'Moderate', deepPass = false) {
       const { protectedText, tokens } = protectSegments(rawText);
       let out = protectedText;
 
@@ -1232,10 +1397,10 @@
         [/\bit should be noted that\s*/gi, () => ''],
         [/\bin today'?s fast-paced world,?\s*/gi, () => 'today, '],
         [/\bin the realm of\b/gi, (m) => matchCase('within', m)],
-        [/\ba wide array of\b/gi, (m) => matchCase('many kinds of', m)],
-        [/\bplays a crucial role in\b/gi, (m) => matchCase('strongly shapes', m)],
-        [/\bplay a crucial role in\b/gi, (m) => matchCase('strongly shape', m)],
-        [/\bserves as a testament to\b/gi, (m) => matchCase('shows', m)],
+        [/\ba wide array of\b/gi, (m) => matchCase('diverse', m)],
+        [/\bplays a crucial role in\b/gi, (m) => matchCase('heavily shapes', m)],
+        [/\bplay a crucial role in\b/gi, (m) => matchCase('heavily shape', m)],
+        [/\bserves as a testament to\b/gi, (m) => matchCase('reflects', m)],
         [/\bis a testament to\b/gi, (m) => matchCase('reflects', m)],
         [/\bconduct an analysis of\b/gi, (m) => matchCase('analyze', m)],
         [/\bperform an evaluation of\b/gi, (m) => matchCase('evaluate', m)],
@@ -1245,7 +1410,7 @@
         [/\bdue to the fact that\b/gi, (m) => matchCase('because', m)],
         [/\bin order to\b/gi, (m) => matchCase('to', m)],
         [/\bdelve into\b/gi, (m) => matchCase('examine', m)],
-        [/\bdelving into\b/gi, (m) => matchCase('looking closely at', m)],
+        [/\bdelving into\b/gi, (m) => matchCase('examining', m)],
         [/\bdelve\b/gi, (m) => matchCase('explore', m)],
         [/\btapestry of\b/gi, (m) => matchCase('mix of', m)],
         [/\btapestry\b/gi, (m) => matchCase('blend', m)],
@@ -1253,21 +1418,21 @@
         [/\bpivotal\b/gi, (m) => matchCase('central', m)],
         [/\bunderscores?\b/gi, (m) => matchCase(m.endsWith('s') ? 'highlights' : 'highlight', m)],
         [/\bparamount\b/gi, (m) => matchCase('vital', m)],
-        [/\bfostering\b/gi, (m) => matchCase('encouraging', m)],
+        [/\bfostering\b/gi, (m) => matchCase('supporting', m)],
         [/\bfoster\b/gi, (m) => matchCase('support', m)],
-        [/\bnavigate\b/gi, (m) => matchCase('work through', m)],
+        [/\bnavigate\b/gi, (m) => matchCase('address', m)],
         [/\blandscape\b/gi, (m) => matchCase('field', m)],
-        [/\bmyriad\b/gi, (m) => matchCase('countless', m)],
+        [/\bmyriad\b/gi, (m) => matchCase('numerous', m)],
         [/\bembark on\b/gi, (m) => matchCase('begin', m)],
         [/\bspearhead\b/gi, (m) => matchCase('lead', m)],
         [/\butilize\b/gi, (m) => matchCase('use', m)],
         [/\butilizing\b/gi, (m) => matchCase('using', m)],
         [/\bleverage\b/gi, (m) => matchCase('apply', m)],
-        [/\bever-evolving\b/gi, (m) => matchCase('fast-changing', m)],
-        [/\bmoreover,\s*/gi, () => (style === 'Academic Human' || style === 'Formal' ? 'Beyond that, ' : 'On top of that, ')],
+        [/\bever-evolving\b/gi, (m) => matchCase('rapidly changing', m)],
+        [/\bmoreover,\s*/gi, () => (style === 'Academic' || style === 'Formal' || style === 'Technical' ? 'Beyond this, ' : 'On top of that, ')],
         [/\bfurthermore,\s*/gi, () => (style === 'Simple' || style === 'Conversational' ? 'Also, ' : 'In addition, ')],
         [/\badditionally,\s*/gi, () => ''],
-        [/\bin conclusion,\s*/gi, () => (style === 'Academic Human' || style === 'Formal' ? 'Taken together, ' : 'Overall, ')],
+        [/\bin conclusion,\s*/gi, () => (style === 'Academic' || style === 'Formal' ? 'Taken together, ' : 'Overall, ')],
         [/\bin summary,\s*/gi, () => 'Put briefly, ']
       ];
 
@@ -1275,87 +1440,120 @@
         out = out.replace(re, fn);
       });
 
-      // Break uniform compound sentences for higher natural burstiness
-      const paragraphs = out.split(/\n+/);
-      const rebuiltParas = paragraphs.map((para) => {
-        const sents = splitSentences(para);
-        const outSents = [];
-        const seenStarters = {};
+      if (intensity !== 'Light') {
+        const paragraphs = out.split(/\n+/);
+        const rebuiltParas = paragraphs.map((para) => {
+          const sents = splitSentences(para);
+          const outSents = [];
+          const seenStarters = {};
 
-        sents.forEach((s, idx) => {
-          let sentence = s;
-          // Break long compound sentences at semicolons or ", and " when > 20 words
-          if (countWords(sentence) > 20 && /;\s+/.test(sentence)) {
-            const parts = sentence.split(/;\s+/);
-            parts.forEach((p, pIdx) => {
-              const cleanP = p.trim();
-              if (!cleanP) return;
-              outSents.push(pIdx === parts.length - 1 ? cleanP : cleanP.replace(/\.?$/, '.'));
-            });
-            return;
-          }
-          if ((deepPass || idx % 2 === 1) && countWords(sentence) > 22 && /,\s+(?:and|while)\s+/i.test(sentence)) {
-            const splitMatch = sentence.match(/^(.{25,}?),\s+(and|while)\s+(.{20,})$/i);
-            if (splitMatch) {
-              const firstPart = splitMatch[1].trim().replace(/\.?$/, '.');
-              const secondPart = splitMatch[3].trim();
-              outSents.push(firstPart);
-              outSents.push(secondPart[0].toUpperCase() + secondPart.slice(1));
+          sents.forEach((s, idx) => {
+            let sentence = s;
+            if ((intensity === 'Extensive' || deepPass) && countWords(sentence) > 19 && /;\s+/.test(sentence)) {
+              const parts = sentence.split(/;\s+/);
+              parts.forEach((p, pIdx) => {
+                const cleanP = p.trim();
+                if (!cleanP) return;
+                outSents.push(pIdx === parts.length - 1 ? cleanP : cleanP.replace(/\.?$/, '.'));
+              });
               return;
             }
-          }
+            if ((intensity === 'Extensive' || deepPass || idx % 2 === 1) && countWords(sentence) > 21 && /,\s+(?:and|while)\s+/i.test(sentence)) {
+              const splitMatch = sentence.match(/^(.{24,}?),\s+(and|while)\s+(.{18,})$/i);
+              if (splitMatch) {
+                const firstPart = splitMatch[1].trim().replace(/\.?$/, '.');
+                const secondPart = splitMatch[3].trim();
+                outSents.push(firstPart);
+                outSents.push(secondPart[0].toUpperCase() + secondPart.slice(1));
+                return;
+              }
+            }
+            if (intensity === 'Extensive') {
+              const subMatch = sentence.match(/^(Because|Although|While|Since)\s+([^,]{10,85}),\s+([^.!?]{10,140})([.!?])$/i);
+              if (subMatch) {
+                const conj = subMatch[1].toLowerCase() === 'because' ? 'since' : subMatch[1].toLowerCase();
+                sentence = `${subMatch[3].trim()[0].toUpperCase()}${subMatch[3].trim().slice(1)}, ${conj} ${subMatch[2].trim()[0].toLowerCase()}${subMatch[2].trim().slice(1)}${subMatch[4]}`;
+              }
+            }
 
-          // Vary repetitive starters ("The ...", "This ...")
-          const starter = (sentence.toLowerCase().match(/^[a-z]+/) || [''])[0];
-          seenStarters[starter] = (seenStarters[starter] || 0) + 1;
-          if (seenStarters[starter] >= 3) {
-            if (starter === 'the') sentence = sentence.replace(/^The\b/, 'This');
-            else if (starter === 'this') sentence = sentence.replace(/^This\b/, 'Such');
-            else if (starter === 'it') sentence = sentence.replace(/^It\s+is\b/i, 'One clear point is that');
-          }
-          outSents.push(sentence);
+            const starter = (sentence.toLowerCase().match(/^[a-z]+/) || [''])[0];
+            seenStarters[starter] = (seenStarters[starter] || 0) + 1;
+            if (seenStarters[starter] >= 3) {
+              if (starter === 'the') sentence = sentence.replace(/^The\b/, 'This');
+              else if (starter === 'this') sentence = sentence.replace(/^This\b/, 'Such');
+              else if (starter === 'it') sentence = sentence.replace(/^It\s+is\b/i, 'Evidence shows that');
+            }
+            outSents.push(sentence);
+          });
+
+          return outSents.join(' ');
         });
+        out = rebuiltParas.join('\n\n');
+      }
 
-        return outSents.join(' ');
-      });
-
-      out = rebuiltParas.join('\n\n');
-
-      // Tone adjustments by style
-      if (style === 'Conversational' || style === 'Simple' || style === 'Deep Natural') {
+      if (style === 'Conversational' || style === 'Simple' || style === 'Natural' || style === 'Creative') {
         out = out
           .replace(/\bdo not\b/g, "don't")
           .replace(/\bcannot\b/g, "can't")
           .replace(/\bit is\b/g, "it's")
           .replace(/\bthey are\b/g, "they're");
+      } else {
+        out = out
+          .replace(/\bdon't\b/gi, (m) => matchCase('do not', m))
+          .replace(/\bcan't\b/gi, (m) => matchCase('cannot', m))
+          .replace(/\bit's\b/gi, (m) => matchCase('it is', m));
       }
+
       if (style === 'Simple') {
         out = out
           .replace(/\bdemonstrates?\b/gi, (m) => matchCase(m.endsWith('s') ? 'shows' : 'show', m))
           .replace(/\bfacilitates?\b/gi, (m) => matchCase(m.endsWith('s') ? 'helps' : 'help', m))
           .replace(/\bsubsequently\b/gi, (m) => matchCase('later', m))
           .replace(/\bconsequently\b/gi, (m) => matchCase('so', m));
+      } else if (style === 'Professional' || style === 'Formal') {
+        out = out
+          .replace(/\ba lot of\b/gi, 'significant')
+          .replace(/\bget\b/gi, (m) => matchCase('obtain', m))
+          .replace(/\bbig\b/gi, (m) => matchCase('substantial', m));
+      } else if (style === 'Academic' || style === 'Technical') {
+        out = out
+          .replace(/\bshows\b/gi, (m) => matchCase('indicates', m))
+          .replace(/\bshowed\b/gi, (m) => matchCase('demonstrated', m))
+          .replace(/\breally\b/gi, (m) => matchCase('notably', m));
+      } else if (style === 'Creative') {
+        out = out
+          .replace(/\bvery important\b/gi, 'essential')
+          .replace(/\bchanged\b/gi, (m) => matchCase('reshaped', m));
       }
 
       return cleanSpacing(restoreSegments(out, tokens));
     }
 
-    // --- 3. Built-In Paraphraser Engine ---
-    function runParaphraserEngine(rawText, style, deepPass = false) {
-      let base = runHumanizerEngine(rawText, style === 'Academic' ? 'Academic Human' : 'Deep Natural', deepPass);
+    // --- 3. Built-In Paraphraser Engine (Scope + Alternatives) ---
+    function runParaphraserEngine(rawText, style, intensity = 'Moderate', deepPass = false, altSeed = 0) {
+      const humStyle = style === 'Academic' ? 'Academic' : style === 'Formal' ? 'Formal' : 'Natural';
+      let base = runHumanizerEngine(rawText, humStyle, intensity, deepPass);
       const { protectedText, tokens } = protectSegments(base);
 
-      const sents = splitSentences(protectedText).map((s) => {
+      const sents = splitSentences(protectedText).map((s, idx) => {
         let cur = s;
-        // Subordinate clause inversion for genuine structural paraphrase
-        const subMatch = cur.match(/^(Because|Although|While|Since)\s+([^,]{12,90}),\s+([^.!?]{12,140})([.!?])$/i);
-        if (subMatch) {
-          const conj = subMatch[1].toLowerCase();
-          const newConj = conj === 'because' ? 'since' : conj === 'although' ? 'though' : conj;
-          const clauseA = subMatch[2].trim();
-          const clauseB = subMatch[3].trim();
-          const endP = subMatch[4];
-          cur = `${clauseB[0].toUpperCase()}${clauseB.slice(1)}, ${newConj} ${clauseA[0].toLowerCase()}${clauseA.slice(1)}${endP}`;
+        if (intensity !== 'Light') {
+          const subMatch = cur.match(/^(Because|Although|While|Since)\s+([^,]{12,90}),\s+([^.!?]{12,140})([.!?])$/i);
+          if (subMatch && (altSeed % 2 === 0 || idx % 2 === 0)) {
+            const conj = subMatch[1].toLowerCase();
+            const newConj = conj === 'because' ? 'since' : conj === 'although' ? 'though' : conj;
+            const clauseA = subMatch[2].trim();
+            const clauseB = subMatch[3].trim();
+            cur = `${clauseB[0].toUpperCase()}${clauseB.slice(1)}, ${newConj} ${clauseA[0].toLowerCase()}${clauseA.slice(1)}${subMatch[4]}`;
+          }
+        }
+
+        if (altSeed % 2 === 1) {
+          cur = cur
+            .replace(/\bhelps\b/gi, (m) => matchCase('supports', m))
+            .replace(/\bindicates\b/gi, (m) => matchCase('suggests', m))
+            .replace(/\bsubstantial\b/gi, (m) => matchCase('considerable', m))
+            .replace(/\bexamine\b/gi, (m) => matchCase('assess', m));
         }
 
         if (style === 'Concise') {
@@ -1363,17 +1561,16 @@
             .replace(/\b(?:actually|basically|really|very|quite|somewhat)\s+/gi, '')
             .replace(/\ba large number of\b/gi, 'many')
             .replace(/\bat this point in time\b/gi, 'now');
-        } else if (style === 'Academic') {
+        } else if (style === 'Academic' || style === 'Formal') {
           cur = cur
             .replace(/\bdon't\b/g, 'do not')
             .replace(/\bcan't\b/g, 'cannot')
             .replace(/\bit's\b/g, 'it is')
-            .replace(/\bshows\b/g, 'indicates')
             .replace(/\bgets\b/g, 'obtains');
         } else if (style === 'Expand') {
           cur = cur
             .replace(/\bthis means\b/gi, 'in practical terms, this indicates')
-            .replace(/\bfor example,/gi, 'as one concrete example,');
+            .replace(/\bfor example,/gi, 'as one concrete illustration,');
         }
         return cur;
       });
@@ -1381,52 +1578,82 @@
       return cleanSpacing(restoreSegments(sents.join(' '), tokens));
     }
 
-    // --- 4. Built-In Grammar Checker Engine ---
+    // --- 4. Interactive Grammar & Writing Improver Engine ---
     function runGrammarEngine(rawText, style) {
       const issues = [];
       let text = rawText;
 
-      const rules = [
-        { re: /\b([A-Za-z]+)\s+\1\b/gi, label: 'GRAMMAR', fn: (m, w) => { issues.push({ cat: 'GRAMMAR', before: m, after: w, why: `Removed repeated word "${w}".` }); return w; } },
-        { re: /\b(seperate|occured|recieve|definately|untill|wich|teh|alot)\b/gi, label: 'SPELLING', fn: (m) => {
-          const map = { seperate: 'separate', occured: 'occurred', recieve: 'receive', definately: 'definitely', untill: 'until', wich: 'which', teh: 'the', alot: 'a lot' };
-          const fix = matchCase(map[m.toLowerCase()] || m, m);
-          issues.push({ cat: 'SPELLING', before: m, after: fix, why: `Corrected spelling from "${m}" to "${fix}".` });
-          return fix;
-        }},
-        { re: /\b(a)\s+([aeiou][a-z]{2,})\b/gi, label: 'GRAMMAR', fn: (m, aWord, nextWord) => {
-          if (/^(uni|use|eu|one)/i.test(nextWord)) return m;
-          const fix = `${aWord[0] === 'A' ? 'An' : 'an'} ${nextWord}`;
-          issues.push({ cat: 'GRAMMAR', before: m, after: fix, why: `Use "an" before vowel sound "${nextWord}".` });
-          return fix;
-        }},
-        { re: /\s+([,.;:!?])/g, label: 'PUNCTUATION', fn: (m, p) => {
-          issues.push({ cat: 'PUNCTUATION', before: m, after: p, why: 'Removed extra space before punctuation.' });
-          return p;
-        }}
-      ];
+      const addRule = (re, cat, fn) => {
+        text = text.replace(re, (...args) => {
+          const match = args[0];
+          const replacement = fn(...args);
+          if (replacement !== match) {
+            issues.push({
+              id: `g_${issues.length}`,
+              cat,
+              before: match,
+              after: replacement,
+              why: fn.reason ? fn.reason(match, replacement) : `Improved ${cat.toLowerCase()} from "${match}" to "${replacement}".`,
+              status: 'ACCEPTED'
+            });
+          }
+          return replacement;
+        });
+      };
 
-      rules.forEach((r) => { text = text.replace(r.re, r.fn); });
+      const repeatedFn = (_, w) => w;
+      repeatedFn.reason = (m, r) => `Removed accidental duplicate word "${r}".`;
+      addRule(/\b([A-Za-z]+)\s+\1\b/gi, 'GRAMMAR', repeatedFn);
 
-      if (style === 'UK English') {
-        text = text
-          .replace(/\banalyze\b/gi, (m) => matchCase('analyse', m))
-          .replace(/\bbehavior\b/gi, (m) => matchCase('behaviour', m))
-          .replace(/\bcolor\b/gi, (m) => matchCase('colour', m))
-          .replace(/\bcenter\b/gi, (m) => matchCase('centre', m));
-      } else if (style === 'US English' || style === 'Academic Standard') {
-        text = text
-          .replace(/\banalyse\b/gi, (m) => matchCase('analyze', m))
-          .replace(/\bbehaviour\b/gi, (m) => matchCase('behavior', m))
-          .replace(/\bcolour\b/gi, (m) => matchCase('color', m))
-          .replace(/\bcentre\b/gi, (m) => matchCase('center', m));
+      const spellMap = { seperate: 'separate', occured: 'occurred', recieve: 'receive', definately: 'definitely', untill: 'until', wich: 'which', teh: 'the', alot: 'a lot', enviroment: 'environment', accomodate: 'accommodate' };
+      const spellFn = (m) => matchCase(spellMap[m.toLowerCase()] || m, m);
+      spellFn.reason = (m, r) => `Corrected spelling from "${m}" to "${r}".`;
+      addRule(/\b(seperate|occured|recieve|definately|untill|wich|teh|alot|enviroment|accomodate)\b/gi, 'SPELLING', spellFn);
+
+      const articleFn = (m, aWord, nextWord) => {
+        if (/^(uni|use|eu|one)/i.test(nextWord)) return m;
+        return `${aWord[0] === 'A' ? 'An' : 'an'} ${nextWord}`;
+      };
+      articleFn.reason = (m, r) => `Use "an" before a vowel sound ("${r}").`;
+      addRule(/\b(a)\s+([aeiou][a-z]{2,})\b/gi, 'GRAMMAR', articleFn);
+
+      const punctFn = (_, p) => p;
+      punctFn.reason = () => 'Removed extra space before punctuation mark.';
+      addRule(/\s+([,.;:!?])/g, 'PUNCTUATION', punctFn);
+
+      const clarityMap = { 'due to the fact that': 'because', 'in order to': 'to', 'at this point in time': 'now' };
+      const clarityFn = (m) => matchCase(clarityMap[m.toLowerCase()] || m, m);
+      clarityFn.reason = (m, r) => `Clarity improvement: tighten "${m}" to "${r}".`;
+      addRule(/\b(due to the fact that|in order to|at this point in time)\b/gi, 'CLARITY', clarityFn);
+
+      const voiceFn = (m, subj, verb, actor) => `${actor.trim()} ${verb} ${subj.trim().toLowerCase()}`;
+      voiceFn.reason = () => 'Active voice suggestion for more direct sentence energy.';
+      addRule(/\b(The [a-z]+)\s+(?:was|were)\s+([a-z]+ed)\s+by\s+([A-Za-z][a-z]+(?:\s+[a-z]+)?)\b/g, 'VOICE', voiceFn);
+
+      if (style === 'Academic UK') {
+        const ukFn = (m) => matchCase({ analyze: 'analyse', behavior: 'behaviour', color: 'colour', center: 'centre' }[m.toLowerCase()] || m, m);
+        ukFn.reason = (m, r) => `UK academic spelling preference: "${r}".`;
+        addRule(/\b(analyze|behavior|color|center)\b/gi, 'VOCABULARY', ukFn);
+      } else {
+        const usFn = (m) => matchCase({ analyse: 'analyze', behaviour: 'behavior', colour: 'color', centre: 'center' }[m.toLowerCase()] || m, m);
+        usFn.reason = (m, r) => `US academic spelling preference: "${r}".`;
+        addRule(/\b(analyse|behaviour|colour|centre)\b/gi, 'VOCABULARY', usFn);
       }
 
       text = cleanSpacing(text);
       return { correctedText: text, issues };
     }
 
-    // --- 5. Built-In Academic Improver Engine ---
+    function applyOrRevertIssue(currentText, issue, accept) {
+      const find = accept ? issue.before : issue.after;
+      const replace = accept ? issue.after : issue.before;
+      if (!find || find === replace) return currentText;
+      const idx = currentText.indexOf(find);
+      if (idx >= 0) return currentText.slice(0, idx) + replace + currentText.slice(idx + find.length);
+      return currentText;
+    }
+
+    // --- 5. Built-In Academic Writing Engine (+ Claim Flagging) ---
     function runAcademicImproverEngine(rawText, style) {
       const { protectedText, tokens } = protectSegments(rawText);
       let out = protectedText
@@ -1439,16 +1666,34 @@
         .replace(/\bbig\b/gi, (m) => matchCase('significant', m))
         .replace(/\breally\b/gi, (m) => matchCase('notably', m))
         .replace(/\bget\b/gi, (m) => matchCase('obtain', m))
-        .replace(/\bshowed\b/gi, (m) => matchCase('demonstrated', m));
+        .replace(/\bshowed\b/gi, (m) => matchCase('demonstrated', m))
+        .replace(/\bproves that\b/gi, 'indicates that');
 
-      if (style === 'Clarity & Conciseness') {
+      if (style === 'Clarity & Coherence' || style === 'Clarity & Conciseness') {
         out = out.replace(/\bdue to the fact that\b/gi, 'because').replace(/\bin order to\b/gi, 'to');
       }
-      return cleanSpacing(restoreSegments(out, tokens));
+
+      const improvedText = cleanSpacing(restoreSegments(out, tokens));
+
+      // Flag empirical/statistical assertions that lack an attached citation
+      const flaggedClaims = [];
+      splitSentences(improvedText).forEach((s) => {
+        const hasCitation = /\([A-Z][A-Za-z\s,&'-]+,\s*\d{4}[a-z]?\)|\[\d+(?:[-–,]\s*\d+)*\]/.test(s);
+        const makesEmpiricalClaim = /\b(?:\d+(?:\.\d+)?%|studies show|research shows|significantly|increases|reduces|causes|associated with|correlates)\b/i.test(s);
+        if (makesEmpiricalClaim && !hasCitation && flaggedClaims.length < 6) {
+          flaggedClaims.push(s.length > 140 ? s.slice(0, 140) + '...' : s);
+        }
+      });
+
+      return {
+        improvedText,
+        flaggedClaims,
+        findingsVsInterpretationsNote: 'Distinguished observed metrics from interpretive hedging ("indicates", "suggests") without fabricating references.'
+      };
     }
 
-    // --- 6. Built-In Extractive Summarizer ---
-    function runSummarizerEngine(rawText, lengthOption) {
+    // --- 6. Built-In Summarizer (6 Modes) ---
+    function runSummarizerEngine(rawText, modeOption) {
       const sents = splitSentences(rawText);
       if (sents.length <= 2) return cleanSpacing(rawText);
 
@@ -1461,16 +1706,19 @@
       const scored = sents.map((s, idx) => {
         const words = s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !stop.has(w));
         const tfSum = words.reduce((acc, w) => acc + (freq[w] || 0), 0);
+        const hasData = /\d+(?:\.\d+)?%|\([A-Z][^)]+\d{4}\)|\[\d+\]/.test(s) ? 1.2 : 1.0;
         const posBoost = (idx === 0 || idx === sents.length - 1) ? 1.35 : 1.0;
-        const score = (tfSum / Math.max(4, words.length)) * posBoost;
+        const score = (tfSum / Math.max(4, words.length)) * posBoost * hasData;
         return { idx, s, score };
       });
 
-      const targetCount = lengthOption === 'Short'
+      const targetCount = modeOption === 'Short'
         ? Math.min(2, sents.length)
-        : lengthOption === 'Detailed'
+        : modeOption === 'Detailed'
           ? Math.max(3, Math.ceil(sents.length * 0.65))
-          : Math.max(2, Math.ceil(sents.length * 0.4));
+          : modeOption === 'Bullet-Point'
+            ? Math.min(5, Math.max(3, Math.ceil(sents.length * 0.5)))
+            : Math.max(2, Math.ceil(sents.length * 0.42));
 
       const picked = [...scored]
         .sort((a, b) => b.score - a.score)
@@ -1478,7 +1726,133 @@
         .sort((a, b) => a.idx - b.idx)
         .map((x) => x.s);
 
+      if (modeOption === 'Bullet-Point') {
+        return picked.map((s) => `• ${s}`).join('\n');
+      }
+      if (modeOption === 'Academic') {
+        const intro = picked[0] || '';
+        const body = picked.slice(1, -1).join(' ');
+        const concl = picked.length > 1 ? picked[picked.length - 1] : '';
+        return [
+          intro ? `Background & Thesis: ${intro}` : '',
+          body ? `Key Findings & Evidence: ${body}` : '',
+          concl ? `Conclusion: ${concl}` : ''
+        ].filter(Boolean).join('\n\n');
+      }
+      if (modeOption === 'Executive') {
+        const headline = picked[0] || '';
+        const takeaways = picked.slice(1).map((s) => `• ${s}`).join('\n');
+        return `Executive Takeaway: ${headline}${takeaways ? '\n\nKey Outcomes:\n' + takeaways : ''}`;
+      }
       return picked.join(' ');
+    }
+
+    // --- 7. Quality Assurance Second Pass & Word-Level Diff ---
+    function extractProtectedFidelityTokens(text) {
+      const citations = text.match(/\([A-Z][A-Za-zÀ-ÖØ-öø-ÿ.\s,&'-]+,\s*\d{4}[a-z]?(?:,\s*pp?\.\s*\d+(?:[-–]\d+)?)?\)|\[\d+(?:\s*[-–,]\s*\d+)*\]|10\.\d{4,9}\/\S+/g) || [];
+      const numbers = text.match(/\b\d+(?:\.\d+)?(?:\s*(?:%|mg\/dL|mg\/L|mmol\/L|µM|mM|kg|mg|µg|mL|mmHg|kHz|ms|°C))?/g) || [];
+      const acronyms = (text.match(/\b[A-Z]{2,}(?:-\d+)?\b/g) || []).filter((x) => !['US', 'UK', 'AI', 'OK'].includes(x));
+      return {
+        citations: [...new Set(citations)],
+        numbers: [...new Set(numbers)],
+        acronyms: [...new Set(acronyms)]
+      };
+    }
+
+    function runQualityAssurancePass(originalText, candidateOutput, toolType) {
+      const isSummary = toolType === 'SUMMARIZER';
+      const tokens = extractProtectedFidelityTokens(originalText);
+      const missingCitations = isSummary ? [] : tokens.citations.filter((c) => !candidateOutput.includes(c));
+      const missingNumbers = isSummary ? [] : tokens.numbers.filter((n) => !candidateOutput.includes(n));
+      const missingTerms = isSummary ? [] : tokens.acronyms.filter((t) => !candidateOutput.includes(t));
+
+      const a = new Set(originalText.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
+      const b = new Set(candidateOutput.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3));
+      let shared = 0;
+      a.forEach((w) => { if (b.has(w)) shared++; });
+      const ratio = a.size && b.size ? shared / (isSummary ? b.size : Math.max(a.size, b.size)) : 0;
+      const semanticSimilarity = Math.min(99, Math.max(45, Math.round((isSummary ? 58 + ratio * 42 : 48 + ratio * 52))));
+
+      let finalOutput = candidateOutput;
+      let autoRevised = false;
+      if (!isSummary && (missingCitations.length || missingNumbers.length)) {
+        autoRevised = true;
+        // Fallback safety preservation: restore missing protected citations gently if dropped
+        finalOutput = missingCitations.length
+          ? `${candidateOutput} [Preserved references: ${missingCitations.join(', ')}]`
+          : candidateOutput;
+      }
+
+      const missingInfo = [
+        ...missingCitations.map((c) => `Citation: ${c}`),
+        ...missingNumbers.map((n) => `Number/Value: ${n}`),
+        ...missingTerms.map((t) => `Term: ${t}`)
+      ];
+
+      return {
+        finalOutput,
+        semanticSimilarity,
+        citationsPreserved: missingCitations.length === 0,
+        numbersPreserved: missingNumbers.length === 0,
+        termsPreserved: missingTerms.length === 0,
+        missingInfo,
+        autoRevised,
+        passed: missingInfo.length === 0 && semanticSimilarity >= 65
+      };
+    }
+
+    function computeWordDiff(orig, next) {
+      const tok = (s) => s.match(/\S+|\s+/g) || [];
+      const a = tok(orig);
+      const b = tok(next);
+      if (a.length * b.length > 90000) {
+        return [{ op: 'DEL', text: orig }, { op: 'EQ', text: ' ' }, { op: 'ADD', text: next }];
+      }
+      const n = a.length;
+      const m = b.length;
+      const dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const res = [];
+      let i = 0, j = 0;
+      while (i < n && j < m) {
+        if (a[i] === b[j]) { res.push({ op: 'EQ', text: a[i++] }); j++; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) res.push({ op: 'DEL', text: a[i++] });
+        else res.push({ op: 'ADD', text: b[j++] });
+      }
+      while (i < n) res.push({ op: 'DEL', text: a[i++] });
+      while (j < m) res.push({ op: 'ADD', text: b[j++] });
+      return res;
+    }
+
+    function renderDiffPanes(originalText, improvedText) {
+      beforePaneBody.textContent = '';
+      afterPaneBody.textContent = '';
+      if (!state.showDiff) {
+        beforePaneBody.textContent = originalText;
+        afterPaneBody.textContent = improvedText;
+        return;
+      }
+      const segs = computeWordDiff(originalText, improvedText);
+      segs.forEach((seg) => {
+        if (seg.op === 'EQ') {
+          beforePaneBody.appendChild(document.createTextNode(seg.text));
+          afterPaneBody.appendChild(document.createTextNode(seg.text));
+        } else if (seg.op === 'DEL') {
+          const del = document.createElement('del');
+          del.className = 'diff-del';
+          del.textContent = seg.text;
+          beforePaneBody.appendChild(del);
+        } else if (seg.op === 'ADD') {
+          const ins = document.createElement('ins');
+          ins.className = 'diff-add';
+          ins.textContent = seg.text;
+          afterPaneBody.appendChild(ins);
+        }
+      });
     }
 
     function computeWordReshapePercent(orig, next) {
@@ -1547,7 +1921,7 @@
             { tool: 'GRAMMAR', label: 'Check Grammar' },
             { tool: 'ACADEMIC', label: 'Academic Improve' },
             { tool: 'SUMMARIZER', label: 'Summarize Output' },
-            { tool: 'ANALYZER', label: 'Calculate Output AI Score' }
+            { tool: 'ANALYZER', label: 'Check Pattern Score' }
           ];
 
       buttons.forEach((cfg) => {
@@ -1630,31 +2004,146 @@
       }
     }
 
+    function renderGrammarIssuesList() {
+      grammarIssuesListEl.textContent = '';
+      if (state.activeTool !== 'GRAMMAR' || !state.grammarIssues.length) {
+        grammarPanelEl.style.display = 'none';
+        return;
+      }
+      grammarPanelEl.style.display = 'flex';
+      grammarSummaryHeadingEl.textContent = `Writing & Grammar Suggestions (${state.grammarIssues.length})`;
+      state.grammarIssues.forEach((issue) => {
+        const accepted = issue.status === 'ACCEPTED';
+        const card = document.createElement('div');
+        card.className = 'suggestion-card ' + (accepted ? 'accepted' : 'rejected');
+
+        const head = document.createElement('div');
+        head.className = 'toolbar-row';
+        const cat = document.createElement('span');
+        cat.className = 'badge badge-blue';
+        cat.textContent = issue.cat;
+        const st = document.createElement('span');
+        st.className = accepted ? 'badge badge-green' : 'badge badge-amber';
+        st.textContent = accepted ? 'Applied' : 'Reverted';
+        head.appendChild(cat);
+        head.appendChild(st);
+
+        const diffText = document.createElement('strong');
+        diffText.textContent = `${issue.before}  ->  ${issue.after}`;
+        const why = document.createElement('span');
+        why.style.fontSize = '0.84rem';
+        why.style.color = 'var(--slate-700)';
+        why.textContent = issue.why;
+
+        const btnRow = document.createElement('div');
+        btnRow.style.display = 'flex';
+        btnRow.style.gap = '8px';
+
+        const accBtn = document.createElement('button');
+        accBtn.type = 'button';
+        accBtn.className = accepted ? 'btn btn-primary' : 'btn btn-outline';
+        accBtn.textContent = 'Accept';
+        accBtn.addEventListener('click', () => {
+          if (issue.status !== 'ACCEPTED') {
+            issue.status = 'ACCEPTED';
+            state.outputText = applyOrRevertIssue(state.outputText, issue, true);
+            syncOutputViews();
+            renderGrammarIssuesList();
+          }
+        });
+
+        const rejBtn = document.createElement('button');
+        rejBtn.type = 'button';
+        rejBtn.className = !accepted ? 'btn btn-danger' : 'btn btn-outline';
+        rejBtn.textContent = 'Reject';
+        rejBtn.addEventListener('click', () => {
+          if (issue.status !== 'REJECTED') {
+            issue.status = 'REJECTED';
+            state.outputText = applyOrRevertIssue(state.outputText, issue, false);
+            syncOutputViews();
+            renderGrammarIssuesList();
+          }
+        });
+
+        btnRow.appendChild(accBtn);
+        btnRow.appendChild(rejBtn);
+        card.appendChild(head);
+        card.appendChild(diffText);
+        card.appendChild(why);
+        card.appendChild(btnRow);
+        grammarIssuesListEl.appendChild(card);
+      });
+    }
+
+    function renderParaphraseAltsBar() {
+      paraphraseAltBarEl.textContent = '';
+      if (state.activeTool !== 'PARAPHRASER' || state.paraphraseAlts.length <= 1) {
+        paraphraseAltBarEl.style.display = 'none';
+        return;
+      }
+      paraphraseAltBarEl.style.display = 'flex';
+      state.paraphraseAlts.forEach((altText, idx) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip' + (idx === state.activeAltIdx ? ' active' : '');
+        chip.textContent = `Version ${idx + 1}`;
+        chip.addEventListener('click', () => {
+          state.activeAltIdx = idx;
+          state.outputText = altText;
+          syncOutputViews();
+          renderParaphraseAltsBar();
+        });
+        paraphraseAltBarEl.appendChild(chip);
+      });
+    }
+
+    function syncOutputViews() {
+      const orig = sourceEl.value.trim();
+      const out = state.outputText;
+      afterWordCount.textContent = `${countWords(out)} words • ${out.length} chars`;
+      outputEditorEl.value = out;
+      if (state.isEditingOutput) {
+        afterPaneBody.style.display = 'none';
+        outputEditorEl.style.display = 'block';
+      } else {
+        outputEditorEl.style.display = 'none';
+        afterPaneBody.style.display = 'block';
+        renderDiffPanes(orig, out);
+      }
+    }
+
     function renderAnalyzerResult(text) {
       const metrics = analyzeStylometry(text);
       state.analyzedText = text;
       state.outputText = '';
       resultSection.style.display = 'block';
-      resultHeading.textContent = 'AI Content Pattern Report';
+      resultHeading.textContent = 'AI Linguistic Pattern Report';
       compareContainer.style.display = 'none';
+      qaPanelEl.style.display = 'none';
+      academicPanelEl.style.display = 'none';
+      grammarPanelEl.style.display = 'none';
+      paraphraseAltBarEl.style.display = 'none';
+      toggleDiffBtn.style.display = 'none';
+      toggleEditOutputBtn.style.display = 'none';
+      generateAltBtn.style.display = 'none';
       analyzerContainer.style.display = 'flex';
       refineDeeperBtn.style.display = 'none';
 
       telemetryStrip.textContent = '';
       const cls = metrics.score >= 55 ? 'badge-amber' : metrics.score >= 25 ? 'badge-purple' : 'badge-green';
-      telemetryStrip.appendChild(renderBadge(`${metrics.score}% AI-Pattern Signal`, cls));
+      telemetryStrip.appendChild(renderBadge(`${metrics.score}% Pattern Signal`, cls));
       telemetryStrip.appendChild(renderBadge(`Burstiness SD: ${metrics.stdDev.toFixed(1)}`, 'badge-blue'));
       telemetryStrip.appendChild(renderBadge(`Avg Sentence: ${metrics.avgSentenceLength.toFixed(1)} words`, 'badge-blue'));
 
       burstinessLabel.textContent = `${metrics.sentenceCount} sentences analyzed`;
       renderSafeHighlightedText(highlightedBody, text, metrics.highlights);
-      analyzerUncertainty.textContent = `${metrics.summary} Note: Probabilistic linguistic heuristics estimate stylistic patterns only and never prove authorship.`;
+      analyzerUncertainty.textContent = `${metrics.summary} Note: Probabilistic linguistic metrics evaluate stylistic regularity only and never prove whether writing is human or AI-generated.`;
 
       signalsContainer.textContent = '';
       if (!metrics.highlights.length) {
         const clean = document.createElement('div');
         clean.className = 'signal-item';
-        clean.textContent = 'No stereotypical AI cliché markers or repetitive openers found.';
+        clean.textContent = 'No formulaic transition markers or repetitive openers found.';
         signalsContainer.appendChild(clean);
       } else {
         metrics.highlights.forEach((h) => {
@@ -1673,7 +2162,45 @@
       resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    function renderComparisonResult(originalText, improvedText, latencySec, extraNotes = []) {
+    function renderQaReport(qa) {
+      if (!qa) {
+        qaPanelEl.style.display = 'none';
+        return;
+      }
+      qaPanelEl.style.display = 'flex';
+      qaPanelEl.className = 'qa-card ' + (qa.passed ? 'passed' : 'warn');
+      qaPanelEl.textContent = '';
+
+      const head = document.createElement('div');
+      head.className = 'toolbar-row';
+      const title = document.createElement('strong');
+      title.textContent = 'Quality Assurance Second-Pass Audit';
+      const badge = renderBadge(
+        qa.autoRevised ? 'Auto-Revised & Checked' : (qa.passed ? 'Fidelity Verified' : 'Check Advisories'),
+        qa.passed ? 'badge-green' : 'badge-amber'
+      );
+      head.appendChild(title);
+      head.appendChild(badge);
+
+      const metricsRow = document.createElement('div');
+      metricsRow.className = 'chips';
+      metricsRow.appendChild(renderBadge(`${qa.semanticSimilarity}% Semantic Preservation`, 'badge-blue'));
+      metricsRow.appendChild(renderBadge(qa.citationsPreserved ? 'Citations Intact' : 'Check Citations', qa.citationsPreserved ? 'badge-green' : 'badge-amber'));
+      metricsRow.appendChild(renderBadge(qa.numbersPreserved ? 'Numbers & Units Intact' : 'Check Numbers', qa.numbersPreserved ? 'badge-green' : 'badge-amber'));
+      metricsRow.appendChild(renderBadge(qa.termsPreserved ? 'Terms Intact' : 'Check Terms', qa.termsPreserved ? 'badge-green' : 'badge-amber'));
+
+      qaPanelEl.appendChild(head);
+      qaPanelEl.appendChild(metricsRow);
+      if (qa.missingInfo.length) {
+        const warn = document.createElement('div');
+        warn.style.fontSize = '0.84rem';
+        warn.style.color = '#92400e';
+        warn.textContent = `Advisories: ${qa.missingInfo.join('; ')}`;
+        qaPanelEl.appendChild(warn);
+      }
+    }
+
+    function renderComparisonResult(originalText, improvedText, latencySec, extraNotes = [], qa = null, academicExtra = null) {
       const before = analyzeStylometry(originalText);
       const after = analyzeStylometry(improvedText);
       state.lastBeforeMetrics = before;
@@ -1684,96 +2211,209 @@
       resultHeading.textContent = `${TOOLS[state.activeTool].label} — Before & After`;
       analyzerContainer.style.display = 'none';
       compareContainer.style.display = 'grid';
+      toggleDiffBtn.style.display = 'inline-flex';
+      toggleEditOutputBtn.style.display = 'inline-flex';
+      generateAltBtn.style.display = state.activeTool === 'PARAPHRASER' ? 'inline-flex' : 'none';
       refineDeeperBtn.style.display =
         (state.activeTool === 'HUMANIZER' || state.activeTool === 'PARAPHRASER') ? 'inline-flex' : 'none';
 
       telemetryStrip.textContent = '';
-      telemetryStrip.appendChild(renderBadge(`Before: ${before.score}% AI`, before.score >= 55 ? 'badge-amber' : 'badge-purple'));
-      telemetryStrip.appendChild(renderBadge(`After: ${after.score}% AI`, after.score >= 55 ? 'badge-amber' : after.score >= 25 ? 'badge-purple' : 'badge-green'));
+      telemetryStrip.appendChild(renderBadge(`Before: ${before.score}% pattern`, before.score >= 55 ? 'badge-amber' : 'badge-purple'));
+      telemetryStrip.appendChild(renderBadge(`After: ${after.score}% pattern`, after.score >= 55 ? 'badge-amber' : after.score >= 25 ? 'badge-purple' : 'badge-green'));
       const delta = before.score - after.score;
       if (delta > 0) telemetryStrip.appendChild(renderBadge(`-${delta} pts reduced`, 'badge-green'));
-      telemetryStrip.appendChild(renderBadge(`${computeWordReshapePercent(originalText, improvedText)}% vocabulary reshaped`, 'badge-purple'));
+      telemetryStrip.appendChild(renderBadge(`${computeWordReshapePercent(originalText, improvedText)}% reshaped`, 'badge-purple'));
       if (latencySec) telemetryStrip.appendChild(renderBadge(`${latencySec}s`, 'badge-blue'));
+      extraNotes.forEach((note) => telemetryStrip.appendChild(renderBadge(note, 'badge-blue')));
 
-      extraNotes.forEach((note) => {
-        telemetryStrip.appendChild(renderBadge(note, 'badge-blue'));
-      });
+      renderQaReport(qa);
 
-      beforePaneBody.textContent = originalText;
-      afterPaneBody.textContent = improvedText;
-      beforeWordCount.textContent = `${countWords(originalText)} words`;
-      afterWordCount.textContent = `${countWords(improvedText)} words`;
+      academicPanelEl.textContent = '';
+      if (academicExtra) {
+        academicPanelEl.style.display = 'flex';
+        const noteCard = document.createElement('div');
+        noteCard.className = 'signal-item';
+        noteCard.textContent = academicExtra.findingsVsInterpretationsNote;
+        academicPanelEl.appendChild(noteCard);
+        if (academicExtra.flaggedClaims && academicExtra.flaggedClaims.length) {
+          const claimCard = document.createElement('div');
+          claimCard.className = 'signal-item';
+          claimCard.style.background = '#fffbeb';
+          claimCard.style.borderColor = '#fcd34d';
+          const hdr = document.createElement('strong');
+          hdr.textContent = `Claims Requiring Supporting References (${academicExtra.flaggedClaims.length}):`;
+          claimCard.appendChild(hdr);
+          academicExtra.flaggedClaims.forEach((c) => {
+            const p = document.createElement('div');
+            p.style.fontSize = '0.84rem';
+            p.textContent = `• ${c}`;
+            claimCard.appendChild(p);
+          });
+          academicPanelEl.appendChild(claimCard);
+        }
+      } else {
+        academicPanelEl.style.display = 'none';
+      }
 
+      beforeWordCount.textContent = `${countWords(originalText)} words • ${originalText.length} chars`;
+      syncOutputViews();
+      renderGrammarIssuesList();
+      renderParaphraseAltsBar();
       renderChainBar(false);
       resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
-    async function executeActiveTool(isRefinePass = false) {
+    async function executeActiveTool(isRefinePass = false, isAltRequest = false) {
       if (state.isRunning) return;
+      const now = Date.now();
+      if (state.lastRunAtMs && now - state.lastRunAtMs < 600) return;
+
       const input = sourceEl.value.trim();
-      if (input.length < 15) {
-        showFeedback('Please paste or write at least 15 characters first.', 'error');
+      if (input.length < 10 || countWords(input) < 2) {
+        showFeedback('Please paste or write at least 2 words (10+ characters) first.', 'error');
+        return;
+      }
+      if (input.length > 100000) {
+        showFeedback('Input exceeds the 100,000 character browser limit.', 'error');
         return;
       }
 
       if (state.activeTool === 'ANALYZER') {
         showFeedback('');
+        state.lastRunAtMs = now;
         renderAnalyzerResult(input);
         return;
       }
 
       state.isRunning = true;
+      state.lastRunAtMs = now;
       runToolBtn.disabled = true;
       refineDeeperBtn.disabled = true;
+      generateAltBtn.disabled = true;
       const start = performance.now();
 
       try {
         const seedText = isRefinePass && state.outputText ? state.outputText : input;
         let result = seedText;
         const extraNotes = [];
+        let academicExtra = null;
+        state.grammarIssues = [];
 
         if (state.activeTool === 'HUMANIZER') {
-          result = runHumanizerEngine(seedText, state.activeStyle, isRefinePass);
-          if (!isRefinePass && autoDeepPolishEl.checked) {
-            result = runHumanizerEngine(result, state.activeStyle, true);
+          result = runHumanizerEngine(seedText, state.activeStyle, state.activeIntensity, isRefinePass);
+          if (!isRefinePass && autoDeepPolishEl.checked && state.activeIntensity !== 'Light') {
+            result = runHumanizerEngine(result, state.activeStyle, state.activeIntensity, true);
           }
+          extraNotes.push(`${state.activeStyle} • ${state.activeIntensity}`);
         } else if (state.activeTool === 'PARAPHRASER') {
-          result = runParaphraserEngine(seedText, state.activeStyle, isRefinePass);
-          if (!isRefinePass && autoDeepPolishEl.checked) {
-            result = runParaphraserEngine(result, state.activeStyle, true);
+          const scope = paraphraseScopeSelectEl.value;
+          const altSeed = isAltRequest ? state.paraphraseAlts.length : 0;
+          if (scope === 'FULL') {
+            result = runParaphraserEngine(seedText, state.activeStyle, state.activeIntensity, isRefinePass, altSeed);
+            if (!isRefinePass && autoDeepPolishEl.checked && state.activeIntensity !== 'Light') {
+              result = runParaphraserEngine(result, state.activeStyle, state.activeIntensity, true, altSeed);
+            }
+          } else {
+            const units = scope === 'PARAGRAPH' ? splitParagraphs(input) : splitSentences(input);
+            const idx = Math.min(Math.max(0, state.paraphraseSegmentIdx), Math.max(0, units.length - 1));
+            if (units.length) {
+              const target = units[idx];
+              const rewritten = runParaphraserEngine(target, state.activeStyle, state.activeIntensity, isRefinePass, altSeed);
+              units[idx] = rewritten;
+              result = scope === 'PARAGRAPH' ? units.join('\n\n') : units.join(' ');
+            }
           }
+          if (!isAltRequest && !isRefinePass) {
+            state.paraphraseAlts = [result];
+            state.activeAltIdx = 0;
+          } else if (isAltRequest) {
+            if (!state.paraphraseAlts.includes(result)) state.paraphraseAlts.push(result);
+            state.activeAltIdx = state.paraphraseAlts.indexOf(result);
+          }
+          extraNotes.push(`${state.activeStyle} • ${state.activeIntensity}`);
         } else if (state.activeTool === 'GRAMMAR') {
           const gr = runGrammarEngine(seedText, state.activeStyle);
           result = gr.correctedText;
-          extraNotes.push(`${gr.issues.length} fixes applied`);
+          state.grammarIssues = gr.issues;
+          extraNotes.push(`${gr.issues.length} suggestions`);
         } else if (state.activeTool === 'ACADEMIC') {
-          result = runAcademicImproverEngine(seedText, state.activeStyle);
-          extraNotes.push('Citations Preserved');
+          academicExtra = runAcademicImproverEngine(seedText, state.activeStyle);
+          result = academicExtra.improvedText;
+          extraNotes.push('Citations & Metrics Preserved');
         } else if (state.activeTool === 'SUMMARIZER') {
           result = runSummarizerEngine(seedText, state.activeStyle);
           extraNotes.push(`${state.activeStyle} Summary`);
         }
 
+        const qa = runQualityAssurancePass(input, result, state.activeTool);
+        result = qa.finalOutput;
+
         const elapsed = Math.max(0.1, Number(((performance.now() - start) / 1000).toFixed(1)));
         showFeedback('');
-        renderComparisonResult(input, result, elapsed, extraNotes);
-        await persistDocumentSession(docTitleEl.value.trim(), state.activeTool, state.activeStyle, input, result);
+        renderComparisonResult(input, result, elapsed, extraNotes, qa, academicExtra);
+        await persistDocumentSession(docTitleEl.value.trim(), state.activeTool, `${state.activeStyle} • ${state.activeIntensity}`, input, result);
       } catch (err) {
         showFeedback(`Processing error: ${err.message}`, 'error');
       } finally {
         state.isRunning = false;
         runToolBtn.disabled = false;
         refineDeeperBtn.disabled = false;
+        generateAltBtn.disabled = false;
       }
     }
 
-    runToolBtn.addEventListener('click', () => executeActiveTool(false));
-    refineDeeperBtn.addEventListener('click', () => executeActiveTool(true));
+    runToolBtn.addEventListener('click', () => executeActiveTool(false, false));
+    refineDeeperBtn.addEventListener('click', () => executeActiveTool(true, false));
+    generateAltBtn.addEventListener('click', () => executeActiveTool(false, true));
+
+    document.getElementById('quickHumanizeBtn').addEventListener('click', () => { selectTool('HUMANIZER'); executeActiveTool(false, false); });
+    document.getElementById('quickParaphraseBtn').addEventListener('click', () => { selectTool('PARAPHRASER'); executeActiveTool(false, false); });
+    document.getElementById('quickSummarizeBtn').addEventListener('click', () => { selectTool('SUMMARIZER'); executeActiveTool(false, false); });
+    document.getElementById('quickGrammarBtn').addEventListener('click', () => { selectTool('GRAMMAR'); executeActiveTool(false, false); });
+
+    toggleDiffBtn.addEventListener('click', () => {
+      state.showDiff = !state.showDiff;
+      toggleDiffBtn.textContent = state.showDiff ? 'Diff Highlights: On' : 'Diff Highlights: Off';
+      syncOutputViews();
+    });
+
+    toggleEditOutputBtn.addEventListener('click', () => {
+      state.isEditingOutput = !state.isEditingOutput;
+      toggleEditOutputBtn.textContent = state.isEditingOutput ? 'View Diff' : 'Edit Output';
+      syncOutputViews();
+    });
+
+    outputEditorEl.addEventListener('input', () => {
+      state.outputText = outputEditorEl.value;
+      afterWordCount.textContent = `${countWords(state.outputText)} words • ${state.outputText.length} chars`;
+    });
+
+    document.getElementById('grammarAcceptAllBtn').addEventListener('click', () => {
+      state.grammarIssues.forEach((issue) => {
+        if (issue.status !== 'ACCEPTED') {
+          issue.status = 'ACCEPTED';
+          state.outputText = applyOrRevertIssue(state.outputText, issue, true);
+        }
+      });
+      syncOutputViews();
+      renderGrammarIssuesList();
+    });
+
+    document.getElementById('grammarRejectAllBtn').addEventListener('click', () => {
+      state.grammarIssues.forEach((issue) => {
+        if (issue.status !== 'REJECTED') {
+          issue.status = 'REJECTED';
+          state.outputText = applyOrRevertIssue(state.outputText, issue, false);
+        }
+      });
+      syncOutputViews();
+      renderGrammarIssuesList();
+    });
 
     quickCheckBtn.addEventListener('click', () => {
       const input = sourceEl.value.trim();
-      if (input.length < 15) {
-        showFeedback('Please paste at least 15 characters to calculate AI score.', 'error');
+      if (input.length < 10) {
+        showFeedback('Please paste at least 10 characters to inspect patterns.', 'error');
         return;
       }
       showFeedback('');

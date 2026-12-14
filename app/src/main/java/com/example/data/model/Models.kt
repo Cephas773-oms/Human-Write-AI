@@ -16,44 +16,80 @@ enum class WritingToolType(
     HUMANIZER(
         displayName = "AI Humanizer",
         shortLabel = "Humanize",
-        tagline = "Eliminate robotic phrasing and AI clichés with natural burstiness while keeping facts & citations intact.",
-        styleOptions = listOf("Deep Natural", "Academic Human", "Formal", "Simple", "Conversational")
+        tagline = "Eliminate mechanical phrasing and repetitive patterns with natural rhythm while keeping facts, numbers, and citations intact.",
+        styleOptions = listOf(
+            "Natural",
+            "Academic",
+            "Formal",
+            "Professional",
+            "Simple",
+            "Conversational",
+            "Technical",
+            "Creative"
+        )
     ),
     ANALYZER(
         displayName = "AI Content Analyzer",
         shortLabel = "AI Check",
-        tagline = "Inspect linguistic patterns with probabilistic AI-likelihood scoring and passage highlights.",
+        tagline = "Inspect linguistic patterns with probabilistic pattern scoring, burstiness metrics, and passage highlights.",
         styleOptions = listOf("Standard Audit", "Academic Rigor")
     ),
     PARAPHRASER(
         displayName = "Paraphrasing Tool",
         shortLabel = "Paraphrase",
-        tagline = "Restructure sentences and paragraphs smoothly like a human editor without altering technical meaning.",
-        styleOptions = listOf("Deep Rewrite", "Fluency", "Academic", "Standard", "Concise", "Expand")
+        tagline = "Restructure sentences, paragraphs, or full drafts with alternative versions while preserving terminology and citations.",
+        styleOptions = listOf("Natural", "Academic", "Fluency", "Formal", "Concise", "Expand")
     ),
     GRAMMAR(
         displayName = "Grammar Checker",
         shortLabel = "Grammar",
-        tagline = "Fix spelling, punctuation, and syntax with detailed explanations for every edit.",
+        tagline = "Fix grammar, spelling, punctuation, clarity, vocabulary, coherence, and voice with accept/reject controls.",
         styleOptions = listOf("Academic US", "Academic UK", "General")
     ),
     ACADEMIC(
         displayName = "Academic Improver",
         shortLabel = "Academic",
-        tagline = "Elevate scholarly tone, transitions, and coherence while preserving all citations.",
+        tagline = "Elevate scholarly prose, distinguish findings from interpretations, flag uncited claims, and preserve all citations.",
         styleOptions = listOf("Full Academic Polish", "Structure & Flow", "Clarity & Coherence", "Formal Tone")
     ),
     SUMMARIZER(
         displayName = "Summarizer",
         shortLabel = "Summarize",
-        tagline = "Distill articles and papers into short, medium, or detailed argument summaries.",
-        styleOptions = listOf("Short", "Medium", "Detailed")
+        tagline = "Distill papers and reports into Short, Medium, Detailed, Bullet-Point, Academic, or Executive summaries.",
+        styleOptions = listOf("Short", "Medium", "Detailed", "Bullet-Point", "Academic", "Executive")
     );
 
     companion object {
         fun fromRaw(raw: String?): WritingToolType =
             entries.firstOrNull { it.name == raw } ?: HUMANIZER
+
+        fun resolveStyleCompat(tool: WritingToolType, rawStyle: String?): String {
+            val candidate = rawStyle?.trim().orEmpty()
+            if (candidate in tool.styleOptions) return candidate
+            return when (candidate) {
+                "Deep Natural", "Deep Rewrite", "Standard" -> "Natural"
+                "Academic Human" -> "Academic"
+                else -> tool.styleOptions.first()
+            }
+        }
     }
+}
+
+enum class RewritingIntensity(val label: String, val description: String) {
+    LIGHT("Light", "Minimal editing — preserves original structure closely while smoothing rough spots"),
+    MODERATE("Moderate", "Balanced wording and sentence-structure refinement"),
+    EXTENSIVE("Extensive", "Substantial syntactic restructuring and tone shift while keeping exact meaning")
+}
+
+enum class ParaphraseScope(val label: String) {
+    FULL_DOCUMENT("Full Text"),
+    PARAGRAPH("Selected Paragraph"),
+    SENTENCES("Selected Sentences")
+}
+
+enum class GrammarSuggestionStatus {
+    ACCEPTED,
+    REJECTED
 }
 
 enum class DocumentSourceFormat {
@@ -254,10 +290,12 @@ data class AiAnalysisReport(
 )
 
 data class GrammarIssue(
+    val id: String = "",
     val originalSnippet: String,
     val correctedSnippet: String,
     val category: String,
-    val explanation: String
+    val explanation: String,
+    val status: GrammarSuggestionStatus = GrammarSuggestionStatus.ACCEPTED
 )
 
 data class GrammarReport(
@@ -269,7 +307,9 @@ data class GrammarReport(
 data class AcademicImprovementReport(
     val improvedText: String,
     val structuralNotes: List<String>,
-    val citationPreservationNote: String
+    val citationPreservationNote: String,
+    val findingsVsInterpretationsNote: String = "",
+    val flaggedClaims: List<String> = emptyList()
 )
 
 data class SummaryReport(
@@ -282,6 +322,20 @@ data class QuickPatternMetrics(
     val aiLikelihoodScore: Int,
     val summaryNote: String,
     val remainingSignals: List<String> = emptyList()
+)
+
+data class QualityAssuranceReport(
+    val semanticSimilarityScore: Int,
+    val readabilityLevel: String,
+    val citationsPreserved: Boolean,
+    val technicalTermsPreserved: Boolean,
+    val numbersAndUnitsPreserved: Boolean,
+    val missingInformation: List<String> = emptyList(),
+    val unsupportedClaims: List<String> = emptyList(),
+    val repeatedExpressions: List<String> = emptyList(),
+    val passed: Boolean,
+    val autoRevised: Boolean = false,
+    val revisionSummary: String = ""
 )
 
 sealed interface UiState<out T> {

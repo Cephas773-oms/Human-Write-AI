@@ -370,8 +370,13 @@ fun AuthenticatedAppShell(
                                 systemSettings = systemSettings,
                                 onSelectTool = viewModel::selectTool,
                                 onSelectStyle = viewModel::selectStyle,
+                                onSelectIntensity = viewModel::selectIntensity,
+                                onSelectParaphraseScope = viewModel::selectParaphraseScope,
+                                onSelectSegmentIndex = viewModel::selectSegmentIndex,
                                 onUpdateTitle = viewModel::updateTitle,
                                 onUpdateInputText = viewModel::updateInputText,
+                                onUpdateOutputText = viewModel::updateOutputText,
+                                onToggleDiffHighlights = viewModel::toggleDiffHighlights,
                                 onUndo = viewModel::undo,
                                 onRedo = viewModel::redo,
                                 onClear = viewModel::clearWorkspace,
@@ -382,6 +387,10 @@ fun AuthenticatedAppShell(
                                 onToggleAutoVerify = viewModel::toggleAutoVerifyNaturalness,
                                 onToggleAutoDeepPolish = viewModel::toggleAutoDeepPolish,
                                 onRefineDeeper = viewModel::refineOutputDeeper,
+                                onGenerateAlternativeParaphrase = viewModel::generateAlternativeParaphrase,
+                                onSelectParaphraseAlternative = viewModel::selectParaphraseAlternative,
+                                onSetGrammarIssueAccepted = viewModel::setGrammarIssueAccepted,
+                                onSetAllGrammarIssuesAccepted = viewModel::setAllGrammarIssuesAccepted,
                                 onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
                             )
                         }

@@ -6,12 +6,17 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.DocumentProcessor
+import com.example.core.TextQualityValidator
 import com.example.data.model.AIAnalysisResult
 import com.example.data.model.AcademicImprovementReport
 import com.example.data.model.AiAnalysisReport
 import com.example.data.model.DocumentSourceFormat
 import com.example.data.model.GrammarReport
+import com.example.data.model.GrammarSuggestionStatus
+import com.example.data.model.ParaphraseScope
+import com.example.data.model.QualityAssuranceReport
 import com.example.data.model.QuickPatternMetrics
+import com.example.data.model.RewritingIntensity
 import com.example.data.model.Subscription
 import com.example.data.model.SummaryReport
 import com.example.data.model.SystemSettings
@@ -49,6 +54,7 @@ import java.util.Locale
 private const val TAG = "MainViewModel"
 private const val BOOTSTRAPPED_ADMIN_EMAIL = "cephasamuyao@gmail.com"
 private const val STOP_TIMEOUT_MS = 5000L
+private const val MIN_AI_REQUEST_INTERVAL_MS = 1200L
 
 data class WorkspaceUiState(
     val activeDocumentId: String? = null,
@@ -58,6 +64,12 @@ data class WorkspaceUiState(
     val sourceFormat: DocumentSourceFormat = DocumentSourceFormat.TEXT,
     val selectedTool: WritingToolType = WritingToolType.HUMANIZER,
     val selectedStyle: String = WritingToolType.HUMANIZER.styleOptions.first(),
+    val selectedIntensity: RewritingIntensity = RewritingIntensity.MODERATE,
+    val paraphraseScope: ParaphraseScope = ParaphraseScope.FULL_DOCUMENT,
+    val selectedSegmentIndex: Int = 0,
+    val paraphraseAlternatives: List<String> = emptyList(),
+    val activeAlternativeIndex: Int = 0,
+    val showDiffHighlights: Boolean = true,
     val undoStack: List<String> = emptyList(),
     val redoStack: List<String> = emptyList(),
     val isProcessing: Boolean = false,
@@ -69,6 +81,7 @@ data class WorkspaceUiState(
     val errorMessage: String? = null,
     val beforePatternMetrics: QuickPatternMetrics? = null,
     val afterPatternMetrics: QuickPatternMetrics? = null,
+    val qualityReport: QualityAssuranceReport? = null,
     val lastLatencySeconds: Double? = null,
     val analysisReport: AiAnalysisReport? = null,
     val grammarReport: GrammarReport? = null,
@@ -80,6 +93,12 @@ data class WorkspaceUiState(
 
     val characterCount: Int
         get() = inputText.length
+
+    val outputWordCount: Int
+        get() = outputText.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+
+    val outputCharacterCount: Int
+        get() = outputText.length
 
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -93,6 +112,8 @@ class MainViewModel(
     val currentDisplayName: String,
     val currentPhotoUrl: String?
 ) : ViewModel() {
+
+    private var lastRequestTimestampMs: Long = 0L
 
     private val isBootstrappedAdmin: Boolean =
         currentUserEmail.equals(BOOTSTRAPPED_ADMIN_EMAIL, ignoreCase = true)
@@ -260,6 +281,85 @@ class MainViewModel(
         _workspace.update { it.copy(selectedStyle = style, errorMessage = null) }
     }
 
+    fun selectIntensity(intensity: RewritingIntensity) {
+        _workspace.update { it.copy(selectedIntensity = intensity, errorMessage = null) }
+    }
+
+    fun selectParaphraseScope(scope: ParaphraseScope) {
+        _workspace.update { it.copy(paraphraseScope = scope, selectedSegmentIndex = 0, errorMessage = null) }
+    }
+
+    fun selectSegmentIndex(index: Int) {
+        _workspace.update { it.copy(selectedSegmentIndex = index.coerceAtLeast(0), errorMessage = null) }
+    }
+
+    fun toggleDiffHighlights(enabled: Boolean) {
+        _workspace.update { it.copy(showDiffHighlights = enabled) }
+    }
+
+    fun updateOutputText(newText: String) {
+        _workspace.update { it.copy(outputText = newText) }
+    }
+
+    fun setGrammarIssueAccepted(issueId: String, accept: Boolean) {
+        _workspace.update { current ->
+            val report = current.grammarReport ?: return@update current
+            val target = report.issues.firstOrNull { it.id == issueId } ?: return@update current
+            val desiredStatus = if (accept) GrammarSuggestionStatus.ACCEPTED else GrammarSuggestionStatus.REJECTED
+            if (target.status == desiredStatus) return@update current
+
+            val updatedOutput = TextQualityValidator.applyOrRevertGrammarIssue(
+                currentOutput = current.outputText,
+                issue = target,
+                accept = accept
+            )
+            val updatedIssues = report.issues.map { issue ->
+                if (issue.id == issueId) issue.copy(status = desiredStatus) else issue
+            }
+            val updatedReport = report.copy(correctedText = updatedOutput, issues = updatedIssues)
+            current.copy(
+                outputText = updatedOutput,
+                grammarReport = updatedReport,
+                statusMessage = if (accept) "Applied ${target.category.lowercase()} suggestion." else "Reverted ${target.category.lowercase()} suggestion."
+            )
+        }
+    }
+
+    fun setAllGrammarIssuesAccepted(accept: Boolean) {
+        _workspace.update { current ->
+            val report = current.grammarReport ?: return@update current
+            val desired = if (accept) GrammarSuggestionStatus.ACCEPTED else GrammarSuggestionStatus.REJECTED
+            var text = current.outputText
+            val updatedIssues = report.issues.map { issue ->
+                if (issue.status != desired) {
+                    text = TextQualityValidator.applyOrRevertGrammarIssue(text, issue, accept)
+                }
+                issue.copy(status = desired)
+            }
+            current.copy(
+                outputText = text,
+                grammarReport = report.copy(correctedText = text, issues = updatedIssues),
+                statusMessage = if (accept) "All grammar & style suggestions accepted." else "All grammar & style suggestions reverted."
+            )
+        }
+    }
+
+    fun selectParaphraseAlternative(index: Int) {
+        _workspace.update { current ->
+            val alt = current.paraphraseAlternatives.getOrNull(index) ?: return@update current
+            current.copy(
+                outputText = alt,
+                activeAlternativeIndex = index,
+                qualityReport = TextQualityValidator.evaluateLocalQuality(
+                    original = current.inputText.trim(),
+                    rewritten = alt,
+                    toolType = WritingToolType.PARAPHRASER
+                ),
+                statusMessage = "Viewing alternative version ${index + 1} of ${current.paraphraseAlternatives.size}."
+            )
+        }
+    }
+
     fun chainToTool(targetTool: WritingToolType, useOutputAsInput: Boolean) {
         val current = _workspace.value
         val nextInput = if (useOutputAsInput &&
@@ -284,6 +384,8 @@ class MainViewModel(
                 redoStack = emptyList(),
                 selectedTool = targetTool,
                 selectedStyle = targetTool.styleOptions.first(),
+                paraphraseScope = ParaphraseScope.FULL_DOCUMENT,
+                selectedSegmentIndex = 0,
                 errorMessage = null,
                 statusMessage = null
             )
@@ -353,12 +455,16 @@ class MainViewModel(
                 inputText = "",
                 outputText = "",
                 sourceFormat = DocumentSourceFormat.TEXT,
+                paraphraseAlternatives = emptyList(),
+                activeAlternativeIndex = 0,
+                selectedSegmentIndex = 0,
                 undoStack = updatedUndo,
                 redoStack = emptyList(),
                 errorMessage = null,
-                statusMessage = null,
+                statusMessage = if (updatedUndo.isNotEmpty()) "Workspace cleared (tap Undo to restore draft)." else null,
                 beforePatternMetrics = null,
                 afterPatternMetrics = null,
+                qualityReport = null,
                 lastLatencySeconds = null,
                 isVerifyingScore = false,
                 analysisReport = null,
@@ -371,7 +477,8 @@ class MainViewModel(
 
     fun openSavedDocument(doc: WritingDocument) {
         val tool = WritingToolType.fromRaw(doc.toolType)
-        val style = doc.styleOption.takeIf { it in tool.styleOptions } ?: tool.styleOptions.first()
+        val rawStyle = doc.styleOption.substringBefore(" • ").substringBefore(" (").trim()
+        val style = WritingToolType.resolveStyleCompat(tool, rawStyle)
         _workspace.update {
             WorkspaceUiState(
                 activeDocumentId = doc.id,
@@ -381,6 +488,9 @@ class MainViewModel(
                 sourceFormat = DocumentSourceFormat.fromRaw(doc.sourceFormat),
                 selectedTool = tool,
                 selectedStyle = style,
+                qualityReport = if (doc.improvedText.isNotBlank() && tool != WritingToolType.ANALYZER) {
+                    TextQualityValidator.evaluateLocalQuality(doc.originalText, doc.improvedText, tool)
+                } else null,
                 statusMessage = "Loaded saved document."
             )
         }
@@ -469,8 +579,44 @@ class MainViewModel(
 
     // --- Execute Active AI Writing Tool ---
 
+    private fun extractScopedTarget(text: String, scope: ParaphraseScope, index: Int): Triple<String, List<String>, Int> {
+        if (scope == ParaphraseScope.FULL_DOCUMENT) return Triple(text, emptyList(), 0)
+        val units = when (scope) {
+            ParaphraseScope.PARAGRAPH -> TextQualityValidator.splitIntoParagraphs(text)
+            ParaphraseScope.SENTENCES -> TextQualityValidator.splitIntoSentences(text)
+            ParaphraseScope.FULL_DOCUMENT -> emptyList()
+        }
+        if (units.isEmpty()) return Triple(text, emptyList(), 0)
+        val safeIdx = index.coerceIn(0, units.lastIndex)
+        return Triple(units[safeIdx], units, safeIdx)
+    }
+
+    private fun reassembleScopedResult(
+        scope: ParaphraseScope,
+        units: List<String>,
+        targetIdx: Int,
+        rewrittenUnit: String
+    ): String {
+        if (units.isEmpty()) return rewrittenUnit
+        val mutable = units.toMutableList()
+        mutable[targetIdx] = rewrittenUnit
+        return when (scope) {
+            ParaphraseScope.PARAGRAPH -> mutable.joinToString("\n\n")
+            ParaphraseScope.SENTENCES -> mutable.joinToString(" ")
+            ParaphraseScope.FULL_DOCUMENT -> rewrittenUnit
+        }
+    }
+
     fun runActiveTool() {
         val currentState = _workspace.value
+        if (currentState.isProcessing) return
+
+        val nowMs = System.currentTimeMillis()
+        if (lastRequestTimestampMs > 0L && nowMs - lastRequestTimestampMs < MIN_AI_REQUEST_INTERVAL_MS) {
+            _workspace.update { it.copy(errorMessage = "Please wait a moment before starting another AI request.") }
+            return
+        }
+
         val text = currentState.inputText.trim()
         val settings = systemSettings.value
         val account = (userAccountState.value as? UiState.Success)?.data
@@ -478,13 +624,15 @@ class MainViewModel(
         val subscription = (subscriptionState.value as? UiState.Success)?.data
         val docsList = (documentsState.value as? UiState.Success)?.data.orEmpty()
 
-        // 1. Account status & validation checks
+        // 1. Account status & input validation checks
         if (account?.accountStatus == "suspended") {
             _workspace.update { it.copy(errorMessage = "Your account is suspended. Contact an administrator.") }
             return
         }
-        if (text.isBlank()) {
-            _workspace.update { it.copy(errorMessage = "Enter or upload text before running ${currentState.selectedTool.displayName}.") }
+        if (text.isBlank() || text.length < 10 || currentState.wordCount < 2) {
+            _workspace.update {
+                it.copy(errorMessage = "Enter at least 2 words (10+ characters) before running ${currentState.selectedTool.displayName}.")
+            }
             return
         }
         if (text.length > settings.maxDocumentChars) {
@@ -497,6 +645,12 @@ class MainViewModel(
         val wordCount = currentState.wordCount.toLong()
         val tool = currentState.selectedTool
         val style = currentState.selectedStyle
+        val intensity = currentState.selectedIntensity
+        val styleLabelForHistory = if (tool == WritingToolType.HUMANIZER || tool == WritingToolType.PARAPHRASER) {
+            "$style • ${intensity.label}".take(80)
+        } else {
+            style.take(80)
+        }
 
         // 2. Subscription & quota checks (skip for admin, enforce for students)
         val isAdmin = isBootstrappedAdmin || account?.role == "admin"
@@ -534,6 +688,7 @@ class MainViewModel(
             }
         }
 
+        lastRequestTimestampMs = nowMs
         viewModelScope.launch {
             val startedAtMs = System.currentTimeMillis()
             val shouldVerify = currentState.autoVerifyNaturalness &&
@@ -546,8 +701,11 @@ class MainViewModel(
                     errorMessage = null,
                     statusMessage = "Running ${tool.displayName}...",
                     outputText = "",
+                    paraphraseAlternatives = emptyList(),
+                    activeAlternativeIndex = 0,
                     beforePatternMetrics = null,
                     afterPatternMetrics = null,
+                    qualityReport = null,
                     lastLatencySeconds = null,
                     analysisReport = null,
                     grammarReport = null,
@@ -565,30 +723,36 @@ class MainViewModel(
                 var summarySnippet = ""
                 var beforeMetrics: QuickPatternMetrics? = null
                 var afterMetrics: QuickPatternMetrics? = null
+                var qaReport: QualityAssuranceReport? = null
 
                 when (tool) {
                     WritingToolType.HUMANIZER, WritingToolType.PARAPHRASER -> {
+                        val (targetChunk, scopeUnits, targetIdx) = if (tool == WritingToolType.PARAPHRASER) {
+                            extractScopedTarget(text, currentState.paraphraseScope, currentState.selectedSegmentIndex)
+                        } else {
+                            Triple(text, emptyList(), 0)
+                        }
+
                         coroutineScope {
                             val beforeDeferred = if (shouldVerify) {
-                                async { aiRepository.quickPatternScore(text) }
+                                async { aiRepository.quickPatternScore(targetChunk) }
                             } else null
 
-                            finalOutput = if (tool == WritingToolType.HUMANIZER) {
-                                aiRepository.humanizeText(text, style) { partial ->
+                            var generatedChunk = if (tool == WritingToolType.HUMANIZER) {
+                                aiRepository.humanizeText(targetChunk, style, intensity) { partial ->
                                     _workspace.update { it.copy(outputText = partial) }
                                 }
                             } else {
-                                aiRepository.paraphraseText(text, style) { partial ->
-                                    _workspace.update { it.copy(outputText = partial) }
+                                aiRepository.paraphraseText(targetChunk, style, intensity) { partial ->
+                                    val preview = reassembleScopedResult(currentState.paraphraseScope, scopeUnits, targetIdx, partial)
+                                    _workspace.update { it.copy(outputText = preview) }
                                 }
                             }
 
                             if (shouldVerify) {
-                                _workspace.update {
-                                    it.copy(statusMessage = "Verifying naturalness & AI-pattern drop...")
-                                }
+                                _workspace.update { it.copy(statusMessage = "Checking cadence & naturalness...") }
                                 beforeMetrics = beforeDeferred?.await()
-                                afterMetrics = aiRepository.quickPatternScore(finalOutput)
+                                afterMetrics = aiRepository.quickPatternScore(generatedChunk)
                                 _workspace.update {
                                     it.copy(
                                         beforePatternMetrics = beforeMetrics,
@@ -605,10 +769,11 @@ class MainViewModel(
                                 _workspace.update {
                                     it.copy(statusMessage = "Running Deep Polish pass (from $currentScoreLabel)...")
                                 }
-                                finalOutput = if (tool == WritingToolType.HUMANIZER) {
+                                generatedChunk = if (tool == WritingToolType.HUMANIZER) {
                                     aiRepository.humanizeText(
-                                        text = finalOutput,
+                                        text = generatedChunk,
                                         style = style,
+                                        intensity = intensity,
                                         targetedSignals = afterMetrics?.remainingSignals.orEmpty(),
                                         isDeepPass = true
                                     ) { partial ->
@@ -616,17 +781,43 @@ class MainViewModel(
                                     }
                                 } else {
                                     aiRepository.paraphraseText(
-                                        text = finalOutput,
+                                        text = generatedChunk,
                                         style = style,
+                                        intensity = intensity,
                                         targetedSignals = afterMetrics?.remainingSignals.orEmpty(),
                                         isDeepPass = true
                                     ) { partial ->
-                                        _workspace.update { it.copy(outputText = partial) }
+                                        val preview = reassembleScopedResult(currentState.paraphraseScope, scopeUnits, targetIdx, partial)
+                                        _workspace.update { it.copy(outputText = preview) }
                                     }
                                 }
                                 if (shouldVerify) {
-                                    afterMetrics = aiRepository.quickPatternScore(finalOutput)
+                                    afterMetrics = aiRepository.quickPatternScore(generatedChunk)
                                 }
+                            }
+
+                            // Mandatory Second-Pass Quality Assurance Engine
+                            _workspace.update { it.copy(statusMessage = "Running Quality Assurance verification...") }
+                            val (verifiedChunk, evaluatedQa) = aiRepository.evaluateAndReviseIfNeeded(
+                                originalText = targetChunk,
+                                candidateOutput = generatedChunk,
+                                toolType = tool,
+                                style = style
+                            )
+                            qaReport = evaluatedQa
+                            finalOutput = reassembleScopedResult(currentState.paraphraseScope, scopeUnits, targetIdx, verifiedChunk)
+
+                            if (evaluatedQa.autoRevised && shouldVerify) {
+                                afterMetrics = aiRepository.quickPatternScore(verifiedChunk)
+                            }
+                        }
+
+                        if (tool == WritingToolType.PARAPHRASER) {
+                            _workspace.update {
+                                it.copy(
+                                    paraphraseAlternatives = listOf(finalOutput),
+                                    activeAlternativeIndex = 0
+                                )
                             }
                         }
                         if (afterMetrics != null) {
@@ -648,31 +839,58 @@ class MainViewModel(
 
                     WritingToolType.GRAMMAR -> {
                         val report = aiRepository.checkGrammar(text, style)
-                        grammarCount = report.issues.size
-                        summarySnippet = report.overallSummary
-                        finalOutput = report.correctedText
-                        _workspace.update { it.copy(grammarReport = report, outputText = finalOutput) }
+                        _workspace.update { it.copy(statusMessage = "Verifying editorial fidelity...") }
+                        val (verifiedText, evaluatedQa) = aiRepository.evaluateAndReviseIfNeeded(
+                            originalText = text,
+                            candidateOutput = report.correctedText,
+                            toolType = tool,
+                            style = style
+                        )
+                        qaReport = evaluatedQa
+                        val finalReport = if (evaluatedQa.autoRevised) report.copy(correctedText = verifiedText) else report
+                        grammarCount = finalReport.issues.size
+                        summarySnippet = finalReport.overallSummary
+                        finalOutput = finalReport.correctedText
+                        _workspace.update { it.copy(grammarReport = finalReport, outputText = finalOutput) }
                     }
 
                     WritingToolType.ACADEMIC -> {
                         val report = aiRepository.improveAcademicWriting(text, style)
-                        summarySnippet = report.citationPreservationNote
-                        finalOutput = report.improvedText
-                        _workspace.update { it.copy(academicReport = report, outputText = finalOutput) }
+                        _workspace.update { it.copy(statusMessage = "Running Quality Assurance & citation audit...") }
+                        val (verifiedText, evaluatedQa) = aiRepository.evaluateAndReviseIfNeeded(
+                            originalText = text,
+                            candidateOutput = report.improvedText,
+                            toolType = tool,
+                            style = style
+                        )
+                        qaReport = evaluatedQa
+                        val finalReport = if (evaluatedQa.autoRevised) report.copy(improvedText = verifiedText) else report
+                        summarySnippet = finalReport.citationPreservationNote
+                        finalOutput = finalReport.improvedText
+                        _workspace.update { it.copy(academicReport = finalReport, outputText = finalOutput) }
                     }
 
                     WritingToolType.SUMMARIZER -> {
                         val report = aiRepository.summarizeText(text, style)
-                        summarySnippet = report.summaryText
+                        _workspace.update { it.copy(statusMessage = "Auditing summary against source...") }
+                        val (verifiedSummary, evaluatedQa) = aiRepository.evaluateAndReviseIfNeeded(
+                            originalText = text,
+                            candidateOutput = report.summaryText,
+                            toolType = tool,
+                            style = style
+                        )
+                        qaReport = evaluatedQa
+                        val finalReport = if (evaluatedQa.autoRevised) report.copy(summaryText = verifiedSummary) else report
+                        summarySnippet = finalReport.summaryText
                         finalOutput = buildString {
-                            appendLine(report.summaryText)
-                            if (report.keyArguments.isNotEmpty()) {
+                            appendLine(finalReport.summaryText)
+                            if (finalReport.keyArguments.isNotEmpty()) {
                                 appendLine()
-                                appendLine("Key Arguments:")
-                                report.keyArguments.forEach { arg -> appendLine("• $arg") }
+                                appendLine("Key Arguments & Findings:")
+                                finalReport.keyArguments.forEach { arg -> appendLine("• $arg") }
                             }
                         }.trim()
-                        _workspace.update { it.copy(summaryReport = report, outputText = finalOutput) }
+                        _workspace.update { it.copy(summaryReport = finalReport, outputText = finalOutput) }
                     }
                 }
 
@@ -687,7 +905,7 @@ class MainViewModel(
                     wordCount = wordCount,
                     characterCount = text.length.toLong(),
                     sourceFormat = currentState.sourceFormat,
-                    styleOption = style,
+                    styleOption = styleLabelForHistory,
                     aiLikelihoodScore = aiScore,
                     confidenceExplanation = confidenceExp,
                     highlightedPassages = passages,
@@ -698,6 +916,7 @@ class MainViewModel(
 
                 val savedId = saveRes.getOrNull()
                 val elapsedSec = ((System.currentTimeMillis() - startedAtMs) / 100.0).toInt() / 10.0
+                val qaNote = if (qaReport?.autoRevised == true) " (QA auto-revised for fidelity)" else ""
                 _workspace.update {
                     it.copy(
                         activeDocumentId = savedId ?: it.activeDocumentId,
@@ -706,11 +925,12 @@ class MainViewModel(
                         isVerifyingScore = false,
                         beforePatternMetrics = beforeMetrics ?: it.beforePatternMetrics,
                         afterPatternMetrics = afterMetrics ?: it.afterPatternMetrics,
+                        qualityReport = qaReport,
                         lastLatencySeconds = elapsedSec,
                         statusMessage = if (saveRes.isSuccess) {
-                            "${tool.displayName} complete in ${elapsedSec}s & saved to History."
+                            "${tool.displayName} complete in ${elapsedSec}s$qaNote & saved."
                         } else {
-                            "${tool.displayName} complete in ${elapsedSec}s (cloud sync warning: ${saveRes.exceptionOrNull()?.localizedMessage})."
+                            "${tool.displayName} complete in ${elapsedSec}s$qaNote (cloud sync warning: ${saveRes.exceptionOrNull()?.localizedMessage})."
                         }
                     )
                 }
@@ -726,6 +946,120 @@ class MainViewModel(
                 val msg = e.localizedMessage ?: "AI processing failed."
                 repository.recordAiError(currentUserId, tool, wordCount, msg)
                 _workspace.update { it.copy(isProcessing = false, isVerifyingScore = false, errorMessage = msg, statusMessage = null) }
+            }
+        }
+    }
+
+    fun generateAlternativeParaphrase() {
+        val currentState = _workspace.value
+        val text = currentState.inputText.trim()
+        if (currentState.isProcessing || text.isBlank() || currentState.selectedTool != WritingToolType.PARAPHRASER) return
+
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - lastRequestTimestampMs < MIN_AI_REQUEST_INTERVAL_MS) {
+            _workspace.update { it.copy(errorMessage = "Please wait a moment before generating another alternative.") }
+            return
+        }
+
+        val profile = (userProfileState.value as? UiState.Success)?.data
+        val subscription = (subscriptionState.value as? UiState.Success)?.data
+        val account = (userAccountState.value as? UiState.Success)?.data
+        val isAdmin = isBootstrappedAdmin || account?.role == "admin"
+        val wordCount = currentState.wordCount.toLong()
+        if (!isAdmin && subscription != null) {
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            val dailyUsed = if (profile?.lastUsageDate == today) profile.dailyWordsUsed else 0L
+            if (dailyUsed + wordCount > subscription.dailyWordLimit) {
+                _workspace.update { it.copy(errorMessage = "Daily word limit reached ($dailyUsed / ${subscription.dailyWordLimit} words).") }
+                return
+            }
+        }
+
+        lastRequestTimestampMs = nowMs
+        viewModelScope.launch {
+            val startedAtMs = System.currentTimeMillis()
+            val (targetChunk, scopeUnits, targetIdx) = extractScopedTarget(
+                text,
+                currentState.paraphraseScope,
+                currentState.selectedSegmentIndex
+            )
+            val prevAlt = currentState.outputText.trim()
+            val style = currentState.selectedStyle
+            val intensity = currentState.selectedIntensity
+
+            _workspace.update {
+                it.copy(
+                    isProcessing = true,
+                    errorMessage = null,
+                    statusMessage = "Generating an alternative paraphrase version..."
+                )
+            }
+            try {
+                val rawAlt = aiRepository.paraphraseText(
+                    text = targetChunk,
+                    style = style,
+                    intensity = intensity,
+                    previousAlternative = prevAlt
+                ) { partial ->
+                    val preview = reassembleScopedResult(currentState.paraphraseScope, scopeUnits, targetIdx, partial)
+                    _workspace.update { it.copy(outputText = preview) }
+                }
+                _workspace.update { it.copy(statusMessage = "Auditing alternative version with QA pass...") }
+                val (verifiedChunk, qaReport) = aiRepository.evaluateAndReviseIfNeeded(
+                    originalText = targetChunk,
+                    candidateOutput = rawAlt,
+                    toolType = WritingToolType.PARAPHRASER,
+                    style = style
+                )
+                val fullAlt = reassembleScopedResult(currentState.paraphraseScope, scopeUnits, targetIdx, verifiedChunk)
+                val nextAlternatives = (currentState.paraphraseAlternatives + fullAlt).distinct()
+                val newIdx = nextAlternatives.indexOf(fullAlt).coerceAtLeast(0)
+                val elapsedSec = ((System.currentTimeMillis() - startedAtMs) / 100.0).toInt() / 10.0
+
+                val afterMetrics = if (currentState.autoVerifyNaturalness) {
+                    aiRepository.quickPatternScore(verifiedChunk)
+                } else null
+
+                repository.recordToolRun(
+                    uid = currentUserId,
+                    existingDocumentId = currentState.activeDocumentId,
+                    title = currentState.title,
+                    toolType = WritingToolType.PARAPHRASER,
+                    originalText = text,
+                    improvedText = fullAlt,
+                    wordCount = wordCount,
+                    characterCount = text.length.toLong(),
+                    sourceFormat = currentState.sourceFormat,
+                    styleOption = "$style • Alt ${newIdx + 1}".take(80),
+                    aiLikelihoodScore = afterMetrics?.aiLikelihoodScore ?: -1,
+                    confidenceExplanation = afterMetrics?.summaryNote.orEmpty(),
+                    highlightedPassages = afterMetrics?.remainingSignals.orEmpty(),
+                    currentProfile = profile
+                )
+
+                _workspace.update {
+                    it.copy(
+                        outputText = fullAlt,
+                        paraphraseAlternatives = nextAlternatives,
+                        activeAlternativeIndex = newIdx,
+                        afterPatternMetrics = afterMetrics ?: it.afterPatternMetrics,
+                        qualityReport = qaReport,
+                        isProcessing = false,
+                        lastLatencySeconds = elapsedSec,
+                        statusMessage = "Alternative version ${newIdx + 1} ready in ${elapsedSec}s."
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Alternative paraphrase failed", e)
+                _workspace.update {
+                    it.copy(
+                        isProcessing = false,
+                        errorMessage = e.localizedMessage ?: "Failed to generate alternative paraphrase.",
+                        statusMessage = null
+                    )
+                }
             }
         }
     }
@@ -754,23 +1088,26 @@ class MainViewModel(
             }
         }
 
+        lastRequestTimestampMs = System.currentTimeMillis()
         viewModelScope.launch {
             val startedAtMs = System.currentTimeMillis()
             val signals = currentState.afterPatternMetrics?.remainingSignals.orEmpty()
             val style = currentState.selectedStyle
+            val intensity = currentState.selectedIntensity
             _workspace.update {
                 it.copy(
                     isProcessing = true,
                     isVerifyingScore = currentState.autoVerifyNaturalness,
                     errorMessage = null,
-                    statusMessage = "Deep-refining output to remove residual AI patterns..."
+                    statusMessage = "Deep-refining output to remove residual mechanical patterns..."
                 )
             }
             try {
-                val refined = if (tool == WritingToolType.HUMANIZER) {
+                val rawRefined = if (tool == WritingToolType.HUMANIZER) {
                     aiRepository.humanizeText(
                         text = currentOutput,
                         style = style,
+                        intensity = intensity,
                         targetedSignals = signals,
                         isDeepPass = true
                     ) { partial ->
@@ -780,6 +1117,7 @@ class MainViewModel(
                     aiRepository.paraphraseText(
                         text = currentOutput,
                         style = style,
+                        intensity = intensity,
                         targetedSignals = signals,
                         isDeepPass = true
                     ) { partial ->
@@ -787,8 +1125,16 @@ class MainViewModel(
                     }
                 }
 
+                _workspace.update { it.copy(statusMessage = "Running Quality Assurance verification...") }
+                val (refined, qaReport) = aiRepository.evaluateAndReviseIfNeeded(
+                    originalText = currentState.inputText.trim(),
+                    candidateOutput = rawRefined,
+                    toolType = tool,
+                    style = style
+                )
+
                 val afterMetrics = if (currentState.autoVerifyNaturalness) {
-                    _workspace.update { it.copy(statusMessage = "Re-checking AI-pattern level...") }
+                    _workspace.update { it.copy(statusMessage = "Re-checking linguistic pattern level...") }
                     aiRepository.quickPatternScore(refined)
                 } else {
                     null
@@ -804,7 +1150,7 @@ class MainViewModel(
                     wordCount = wordCount,
                     characterCount = currentState.inputText.length.toLong(),
                     sourceFormat = currentState.sourceFormat,
-                    styleOption = "$style (Deep)",
+                    styleOption = "$style • Deep".take(80),
                     aiLikelihoodScore = afterMetrics?.aiLikelihoodScore ?: -1,
                     confidenceExplanation = afterMetrics?.summaryNote.orEmpty(),
                     highlightedPassages = afterMetrics?.remainingSignals.orEmpty(),
@@ -819,6 +1165,7 @@ class MainViewModel(
                         isProcessing = false,
                         isVerifyingScore = false,
                         afterPatternMetrics = afterMetrics ?: it.afterPatternMetrics,
+                        qualityReport = qaReport,
                         lastLatencySeconds = elapsedSec,
                         statusMessage = "Deep refinement complete in ${elapsedSec}s."
                     )
